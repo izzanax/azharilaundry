@@ -7,7 +7,6 @@ use App\Models\Layanan;
 use App\Models\Pengguna;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -36,9 +35,11 @@ class LayananTest extends TestCase
         Schema::create('layanan', function ($tabel): void {
             $tabel->bigIncrements('nomor_layanan');
             $tabel->string('nama_layanan', 120)->unique();
+            $tabel->text('deskripsi_layanan')->nullable();
             $tabel->string('satuan_perhitungan', 10);
             $tabel->unsignedBigInteger('tarif_per_satuan_rupiah');
             $tabel->unsignedSmallInteger('lama_pengerjaan_hari');
+            $tabel->boolean('status_layanan_aktif')->default(true);
             $tabel->dateTime('dibuat_pada')->useCurrent();
             $tabel->dateTime('diperbarui_pada')->nullable();
         });
@@ -54,6 +55,7 @@ class LayananTest extends TestCase
         $this->put(route('layanan.admin.ubah', $layanan), $this->dataLayanan(['tarif_per_satuan_rupiah' => 10500]))
             ->assertRedirect(route('layanan.index'));
         $this->assertSame(10500, $layanan->fresh()->tarif_per_satuan_rupiah);
+        $this->assertTrue($layanan->fresh()->status_layanan_aktif);
         $this->put(route('layanan.admin.ubah', $layanan), $this->dataLayanan())->assertRedirect(route('layanan.index'));
         $this->assertSame('Layanan Uji', $layanan->fresh()->nama_layanan);
     }
@@ -149,7 +151,8 @@ class LayananTest extends TestCase
                 ->put(route('layanan.admin.ubah', $layanan), $this->dataLayanan(['tarif_per_satuan_rupiah' => 1]))
                 ->assertForbidden();
             $this->post(route('layanan.admin.simpan'), $this->dataLayanan())->assertForbidden();
-            $this->call('PATCH', route('layanan.admin.ubah', $layanan), $this->dataLayanan())->assertMethodNotAllowed();
+            $this->patch(route('layanan.admin.status', $layanan), ['status_layanan_aktif' => '0'])->assertForbidden();
+            $this->delete(route('layanan.admin.hapus', $layanan))->assertForbidden();
             auth()->logout();
         }
         $this->assertSame(9500, $layanan->fresh()->tarif_per_satuan_rupiah);
@@ -160,9 +163,42 @@ class LayananTest extends TestCase
         $this->get(route('layanan.index'))->assertRedirect(route('masuk'));
     }
 
-    public function test_endpoint_penghapusan_tidak_terdaftar(): void
+    public function test_kasir_hanya_melihat_layanan_aktif_dan_owner_dapat_melihat_semua(): void
     {
-        $this->assertFalse(collect(Route::getRoutes())->contains(fn ($route) => in_array('DELETE', $route->methods(), true) && str_contains($route->uri(), 'layanan')));
+        $aktif = Layanan::query()->create($this->dataLayanan());
+        Layanan::query()->create($this->dataLayanan(['nama_layanan' => 'Layanan Nonaktif', 'status_layanan_aktif' => false]));
+        $this->actingAs($this->buatPengguna(Pengguna::PERAN_KASIR))
+            ->get(route('layanan.index'))->assertOk()->assertSee($aktif->nama_layanan)->assertDontSee('Layanan Nonaktif');
+        auth()->logout();
+        $this->actingAs($this->buatPengguna(Pengguna::PERAN_OWNER))
+            ->get(route('layanan.index'))->assertOk()->assertSee('Layanan Nonaktif');
+    }
+
+    public function test_admin_dapat_menonaktifkan_mengaktifkan_dan_menghapus_layanan_tanpa_riwayat(): void
+    {
+        $layanan = Layanan::query()->create($this->dataLayanan());
+        $admin = $this->buatPengguna(Pengguna::PERAN_ADMIN);
+        $this->actingAs($admin)
+            ->patch(route('layanan.admin.status', $layanan), ['status_layanan_aktif' => '0'])->assertRedirect();
+        $this->assertFalse($layanan->fresh()->status_layanan_aktif);
+        $this->patch(route('layanan.admin.status', $layanan), ['status_layanan_aktif' => '1'])->assertRedirect();
+        $this->assertTrue($layanan->fresh()->status_layanan_aktif);
+        $this->delete(route('layanan.admin.hapus', $layanan))->assertRedirect(route('layanan.index'));
+        $this->assertDatabaseMissing('layanan', ['nomor_layanan' => $layanan->getKey()]);
+    }
+
+    public function test_layanan_yang_digunakan_tidak_dapat_dihapus(): void
+    {
+        $layanan = Layanan::query()->create($this->dataLayanan());
+        Schema::create('rincian_transaksi', function ($tabel): void {
+            $tabel->bigIncrements('nomor_rincian_transaksi');
+            $tabel->unsignedBigInteger('nomor_layanan');
+        });
+        \Illuminate\Support\Facades\DB::table('rincian_transaksi')->insert(['nomor_layanan' => $layanan->getKey()]);
+
+        $this->actingAs($this->buatPengguna(Pengguna::PERAN_ADMIN))
+            ->delete(route('layanan.admin.hapus', $layanan))->assertSessionHasErrors('layanan');
+        $this->assertDatabaseHas('layanan', ['nomor_layanan' => $layanan->getKey()]);
     }
 
     public function test_tarif_harus_bilangan_bulat_positif(): void
@@ -221,8 +257,9 @@ class LayananTest extends TestCase
     private function dataLayanan(array $ubah = []): array
     {
         return array_merge([
-            'nama_layanan' => 'Layanan Uji', 'satuan_perhitungan' => 'kg',
+            'nama_layanan' => 'Layanan Uji', 'deskripsi_layanan' => 'Deskripsi layanan uji', 'satuan_perhitungan' => 'kg',
             'tarif_per_satuan_rupiah' => 9500, 'lama_pengerjaan_hari' => 2,
+            'status_layanan_aktif' => true,
         ], $ubah);
     }
 }

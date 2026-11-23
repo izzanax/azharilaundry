@@ -220,6 +220,16 @@ a { color: inherit; }
 .modal h2 { margin: 0 0 8px; font-size: 18px; }
 .modal p { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 21px; }
+.confirm-dialog { position: fixed; inset: 0; width: min(480px, calc(100vw - 32px)); margin: auto; border: 1px solid #D8E1EE; border-radius: 14px; padding: 24px; color: var(--ink); box-shadow: 0 24px 80px rgba(0,0,0,.2); }
+.confirm-dialog::backdrop { background: rgba(10, 27, 54, .48); }
+.confirm-dialog h2 { margin: 0 0 8px; font-size: 18px; }
+.confirm-dialog p { margin: 0; color: var(--muted); font-size: 13px; }
+.transaction-confirm-dialog { max-height: min(85vh, 760px); overflow: auto; }
+.transaction-confirm-dialog h3 { margin: 18px 0 7px; font-size: 14px; }
+.confirmation-list { display: grid; gap: 10px; margin: 16px 0; padding: 0; list-style: none; }
+.confirmation-list li { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding: 9px 0; }
+.confirmation-list span:last-child { text-align: right; }
+.dialog-total { border-top: 1px solid var(--line); padding-top: 14px; text-align: right; font-size: 18px; font-weight: 750; }
 .toast { position: fixed; z-index: 100; right: 22px; bottom: 22px; max-width: min(420px, calc(100vw - 36px)); border-radius: 9px; padding: 13px 17px; background: #173D73; color: #fff; box-shadow: 0 10px 30px rgba(7,29,63,.22); font-size: 12px; }
 
 @media (max-width: 1150px) {
@@ -274,6 +284,15 @@ a { color: inherit; }
     .page-heading .button { width: 100%; }
     .form-actions { flex-direction: column-reverse; }
     .form-actions .button { width: 100%; }
+    .confirm-dialog { padding: 20px; }
+    .modal-actions { flex-direction: column-reverse; }
+    .modal-actions .button { width: 100%; }
+    .confirm-dialog.transaction-confirm-dialog { padding: 14px; }
+    .transaction-confirm-dialog .summary-grid { gap: 6px; margin: 10px 0; }
+    .transaction-confirm-dialog .summary-grid > div { padding: 8px 10px; }
+    .transaction-confirm-dialog .confirmation-list { gap: 4px; margin: 8px 0; }
+    .transaction-confirm-dialog .confirmation-list li { padding: 5px 0; }
+    .transaction-confirm-dialog .modal-actions { gap: 6px; margin-top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

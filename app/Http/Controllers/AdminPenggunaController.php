@@ -47,6 +47,13 @@ class AdminPenggunaController extends Controller
         return view('admin.pengguna.edit', ['akun' => $pengguna]);
     }
 
+    public function detail(Pengguna $pengguna): View
+    {
+        $this->pastikanKasir($pengguna);
+
+        return view('admin.pengguna.show', ['akun' => $pengguna]);
+    }
+
     public function simpan(Request $request, ?Pengguna $pengguna = null): RedirectResponse
     {
         if ($pengguna) {
@@ -130,7 +137,8 @@ class AdminPenggunaController extends Controller
 
     public function terbitkanKode(Request $request, Pengguna $pengguna): RedirectResponse
     {
-        abort_unless($pengguna->peran_pengguna === Pengguna::PERAN_KASIR && blank($pengguna->alamat_surel), 404);
+        $this->pastikanKasir($pengguna);
+        abort_unless($pengguna->status_akun_aktif, 404);
         $request->validate(['alasan' => ['required', 'string', 'max:2000']]);
 
         $kode = bin2hex(random_bytes(32));

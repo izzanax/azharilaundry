@@ -33,6 +33,7 @@ Route::middleware(['auth', 'akun.aktif'])->group(function (): void {
         Route::put('/kasir/profil/kata-sandi', [ProfilKasirController::class, 'ubahKataSandi'])->name('kasir.profil.kata-sandi');
     });
     Route::get('/layanan', [LayananController::class, 'indeks'])->middleware('peran:kasir,admin,owner')->name('layanan.index');
+    Route::get('/layanan/{layanan}', [LayananController::class, 'detail'])->middleware('peran:kasir,admin,owner')->name('layanan.detail');
     Route::middleware('peran:admin,owner')->prefix('/laporan')->name('laporan.')->group(function (): void {
         Route::get('/', [LaporanController::class, 'indeks'])->name('index');
         Route::get('/transaksi.csv', [LaporanController::class, 'csv'])->name('csv');
@@ -65,10 +66,13 @@ Route::middleware(['auth', 'akun.aktif'])->group(function (): void {
     Route::middleware('peran:admin')->prefix('/admin/layanan')->name('layanan.admin.')->group(function (): void {
         Route::post('/', [LayananController::class, 'simpan'])->name('simpan');
         Route::put('/{layanan}', [LayananController::class, 'simpan'])->name('ubah');
+        Route::patch('/{layanan}/status', [LayananController::class, 'ubahStatus'])->name('status');
+        Route::delete('/{layanan}', [LayananController::class, 'hapus'])->name('hapus');
     });
     Route::prefix('/admin/pengguna')->name('admin.pengguna.')->middleware('peran:admin')->group(function (): void {
         Route::get('/', [AdminPenggunaController::class, 'indeks'])->name('index');
         Route::get('/{pengguna}/edit', [AdminPenggunaController::class, 'edit'])->name('edit');
+        Route::get('/{pengguna}', [AdminPenggunaController::class, 'detail'])->name('show');
         Route::post('/', [AdminPenggunaController::class, 'simpan'])->name('simpan');
         Route::put('/{pengguna}', [AdminPenggunaController::class, 'simpan'])->name('ubah');
         Route::patch('/{pengguna}/status', [AdminPenggunaController::class, 'ubahStatus'])->name('status');

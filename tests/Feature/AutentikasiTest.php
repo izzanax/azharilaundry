@@ -148,6 +148,19 @@ class AutentikasiTest extends TestCase
         $this->assertDatabaseMissing('token_reset_kata_sandi', ['email' => $pengguna->alamat_surel]);
     }
 
+    public function test_reset_email_tidak_dapat_digunakan_untuk_pemulihan_kasir(): void
+    {
+        $kasir = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_KASIR]);
+        $token = app('auth.password')->broker('pengguna')->createToken($kasir);
+        $this->post(route('kata-sandi.reset'), [
+            'alamat_surel' => $kasir->alamat_surel,
+            'token' => $token,
+            'kata_sandi' => 'kata-sandi-baru-123',
+            'kata_sandi_confirmation' => 'kata-sandi-baru-123',
+        ])->assertSessionHasErrors('alamat_surel');
+        $this->assertTrue(Hash::check('kata-sandi-rahasia-123', $kasir->fresh()->nilai_hash_kata_sandi));
+    }
+
     public function test_reset_email_ditolak_setelah_30_menit(): void
     {
         $pengguna = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_ADMIN]);
@@ -176,6 +189,22 @@ class AutentikasiTest extends TestCase
         $this->assertStringStartsWith('$2y$', DB::table('bantuan_penggantian_kata_sandi_kasir')->value('nilai_hash_kode_penggantian'));
         $this->assertNotNull(DB::table('bantuan_penggantian_kata_sandi_kasir')->value('digunakan_pada'));
         $this->post(route('kasir.reset'), $payload)->assertSessionHasErrors('kode');
+    }
+
+    public function test_admin_dapat_menerbitkan_kode_pemulihan_kasir_dengan_email(): void
+    {
+        $admin = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_ADMIN]);
+        $kasir = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_KASIR]);
+        $this->actingAs($admin)->get(route('admin.pengguna.show', $kasir))->assertOk()->assertDontSee($kasir->nilai_hash_kata_sandi);
+        $this->post(route('admin.pengguna.kode', $kasir), ['alasan' => 'Verifikasi langsung'])
+            ->assertRedirect()->assertSessionHas('kode_pemulihan_sekali');
+        $this->get(route('admin.pengguna.index'))->assertOk()
+            ->assertSee('Kode pemulihan hanya ditampilkan sekali')
+            ->assertDontSee($kasir->nilai_hash_kata_sandi);
+
+        auth()->logout();
+        $this->post(route('kata-sandi.kirim'), ['alamat_surel' => $kasir->alamat_surel])->assertSessionHas('status');
+        Notification::assertNothingSent();
     }
 
     public function test_kode_kasir_kedaluwarsa_setelah_15_menit(): void
@@ -360,13 +389,13 @@ class AutentikasiTest extends TestCase
         $this->assertDatabaseHas('pengguna', ['nomor_pengguna' => $denganRiwayat->getKey()]);
     }
 
-    public function test_daftar_tidak_menampilkan_email_dan_membedakan_metode_pemulihan(): void
+    public function test_daftar_tidak_menampilkan_email_dan_menyediakan_pemulihan_admin(): void
     {
         $admin = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_ADMIN]);
         $this->buatPengguna(['nama_pengguna' => 'kasir-dengan-email', 'alamat_surel' => 'rahasia@laundry.test']);
         $this->buatPengguna(['nama_pengguna' => 'kasir-tanpa-email', 'alamat_surel' => null]);
         $this->actingAs($admin)->get(route('admin.pengguna.index'))->assertOk()
-            ->assertSee('Pemulihan melalui surel')->assertSee('Pemulihan melalui Admin')->assertDontSee('rahasia@laundry.test');
+            ->assertSee('Buat kode pemulihan')->assertDontSee('rahasia@laundry.test');
     }
 
     public function test_perintah_akun_awal_melaporkan_username_yang_sudah_digunakan(): void

@@ -36,9 +36,11 @@ class TransaksiTest extends TestCase
         Schema::create('layanan', function ($t): void {
             $t->bigIncrements('nomor_layanan');
             $t->string('nama_layanan', 120)->unique();
+            $t->text('deskripsi_layanan')->nullable();
             $t->string('satuan_perhitungan', 10);
             $t->unsignedBigInteger('tarif_per_satuan_rupiah');
             $t->unsignedSmallInteger('lama_pengerjaan_hari');
+            $t->boolean('status_layanan_aktif')->default(true);
             $t->dateTime('dibuat_pada')->useCurrent();
             $t->dateTime('diperbarui_pada')->nullable();
         });
@@ -173,20 +175,49 @@ class TransaksiTest extends TestCase
         $this->assertSame(14000, (int) DB::table('transaksi')->value('total_tagihan_rupiah'));
     }
 
-    public function test_formulir_layanan_menampilkan_nama_dan_memisahkan_metadata_dari_nilai_tampilan(): void
+    public function test_formulir_menampilkan_layanan_aktif_dan_konfirmasi_sebelum_transaksi(): void
     {
         $response = $this->actingAs($this->buatKasir())->get(route('transaksi.buat'))->assertOk();
         $html = $response->getContent();
 
-        $this->assertSame(1, preg_match('/<option value="1" data-harga="7000" data-satuan="kg"\s*>Cuci Reguler<\/option>/', $html));
-        $this->assertSame(1, preg_match('/<option value="2" data-harga="35000" data-satuan="pasang"\s*>Cuci Sepatu<\/option>/', $html));
-        $this->assertStringNotContainsString('>kg</option>', $html);
-        $this->assertStringNotContainsString('>pasang</option>', $html);
-        $this->assertStringContainsString('data-role="satuan"', $html);
-        $this->assertStringContainsString('data-role="harga"', $html);
-        $this->assertStringContainsString('data-role="subtotal"', $html);
-        $this->assertStringContainsString('baris.querySelector(\'[data-role="harga"]\')', $html);
-        $this->assertStringContainsString('baris.querySelector(\'[data-role="satuan"]\')', $html);
+        $this->assertSame(1, preg_match('/<option value="1" data-harga="7000" data-satuan="kg" data-durasi="2"\s*>Cuci Reguler<\/option>/', $html));
+        $this->assertSame(1, preg_match('/<option value="2" data-harga="35000" data-satuan="pasang" data-durasi="1"\s*>Cuci Sepatu<\/option>/', $html));
+        $this->assertStringNotContainsString('dialog-konfirmasi-layanan', $html);
+        $this->assertStringNotContainsString('dialog-batalkan-layanan', $html);
+        $this->assertStringContainsString('id="dialog-konfirmasi-transaksi"', $html);
+        $this->assertStringContainsString('Kembali Periksa', $html);
+        $this->assertStringContainsString('Ya, Simpan Transaksi', $html);
+        $this->assertStringContainsString('name="kunci_pencegah_pengiriman_transaksi_ganda"', $html);
+    }
+
+    public function test_validasi_gagal_mempertahankan_data_pelanggan_dan_semua_rincian_lama(): void
+    {
+        $kasir = $this->buatKasir();
+        $payload = $this->payload();
+        $payload['nama_pelanggan'] = 'Pelanggan Yang Harus Dipertahankan';
+        $payload['rincian'][] = ['nomor_layanan' => 2, 'jumlah_layanan' => 3];
+        $payload['alamat_lengkap'] = '';
+
+        $this->actingAs($kasir)->from(route('transaksi.buat'))
+            ->post(route('transaksi.simpan'), $payload)->assertRedirect(route('transaksi.buat'))
+            ->assertSessionHasErrors('alamat_lengkap');
+
+        $response = $this->get(route('transaksi.buat'))->assertOk();
+        $html = $response->getContent();
+        $this->assertStringContainsString('value="Pelanggan Yang Harus Dipertahankan"', $html);
+        $this->assertStringContainsString('name="rincian[0][nomor_layanan]"', $html);
+        $this->assertStringContainsString('name="rincian[1][nomor_layanan]"', $html);
+        $this->assertStringContainsString('value="3"', $html);
+    }
+
+    public function test_layanan_nonaktif_tidak_dapat_dipilih_atau_disimpan(): void
+    {
+        Layanan::query()->where('nomor_layanan', 1)->update(['status_layanan_aktif' => false]);
+        $this->actingAs($this->buatKasir())->get(route('transaksi.buat'))->assertOk()->assertDontSee('Cuci Reguler');
+        $payload = $this->payload();
+        $payload['rincian'] = [['nomor_layanan' => 1, 'jumlah_layanan' => 2]];
+        $this->post(route('transaksi.simpan'), $payload)->assertSessionHasErrors('rincian');
+        $this->assertSame(0, DB::table('transaksi')->count());
     }
 
     public function test_nama_telepon_dan_setiap_rincian_wajib(): void
@@ -219,6 +250,23 @@ class TransaksiTest extends TestCase
         $payload['rincian'][0]['harga'] = 1;
         $payload['rincian'][0]['nomor_layanan'] = 1;
         $this->post(route('transaksi.simpan'), $payload);
+        $this->assertSame(77000, (int) DB::table('transaksi')->value('total_tagihan_rupiah'));
+    }
+
+    public function test_perubahan_harga_master_tidak_mengubah_snapshot_transaksi_lama(): void
+    {
+        $this->actingAs($this->buatKasir())->post(route('transaksi.simpan'), $this->payload())->assertRedirect();
+        $layanan = Layanan::query()->findOrFail(1);
+        $this->actingAs($this->buatKasir(Pengguna::PERAN_ADMIN))
+            ->put(route('layanan.admin.ubah', $layanan), [
+                'nama_layanan' => $layanan->nama_layanan,
+                'deskripsi_layanan' => 'Harga layanan berubah',
+                'satuan_perhitungan' => $layanan->satuan_perhitungan,
+                'tarif_per_satuan_rupiah' => 99999,
+                'lama_pengerjaan_hari' => $layanan->lama_pengerjaan_hari,
+            ])->assertRedirect(route('layanan.index'));
+
+        $this->assertSame(7000, (int) DB::table('rincian_transaksi')->where('nomor_layanan', 1)->value('tarif_satuan_saat_transaksi_rupiah'));
         $this->assertSame(77000, (int) DB::table('transaksi')->value('total_tagihan_rupiah'));
     }
 

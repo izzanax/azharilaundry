@@ -74,6 +74,14 @@
             </main>
         </div>
     </div>
+    <dialog class="confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+        <h2 id="confirm-dialog-title">Konfirmasi tindakan</h2>
+        <p id="confirm-dialog-message"></p>
+        <div class="modal-actions">
+            <button class="button button-secondary" type="button" data-confirm-cancel>Kembali</button>
+            <button class="button button-danger" type="button" data-confirm-accept>Lanjutkan</button>
+        </div>
+    </dialog>
     @stack('scripts')
 </body>
 </html>

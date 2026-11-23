@@ -21,7 +21,7 @@ class TransaksiController extends Controller
     public function buat(): View
     {
         return view('transaksi.buat', [
-            'layanan' => Layanan::query()->orderBy('nama_layanan')->get(),
+            'layanan' => Layanan::query()->where('status_layanan_aktif', true)->orderBy('nama_layanan')->get(),
             'kunciIdempotensi' => (string) Str::uuid(),
         ]);
     }
@@ -49,7 +49,8 @@ class TransaksiController extends Controller
         try {
             $transaksi = DB::transaction(function () use ($data, $pengguna, $kunci, $tanggal): Transaksi {
                 $nomorLayanan = collect($data['rincian'])->pluck('nomor_layanan')->unique()->values();
-                $layanan = Layanan::query()->whereIn('nomor_layanan', $nomorLayanan)->get()->keyBy('nomor_layanan');
+                $layanan = Layanan::query()->whereIn('nomor_layanan', $nomorLayanan)
+                    ->where('status_layanan_aktif', true)->lockForUpdate()->get()->keyBy('nomor_layanan');
                 if ($layanan->count() !== $nomorLayanan->count()) {
                     throw ValidationException::withMessages(['rincian' => 'Salah satu layanan sudah tidak tersedia.']);
                 }

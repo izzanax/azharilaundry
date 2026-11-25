@@ -97,7 +97,7 @@ return [
             'provider' => 'pengguna',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'token_reset_kata_sandi'),
             'expire' => 30,
-            'throttle' => 0,
+            'throttle' => 60,
         ],
     ],
 

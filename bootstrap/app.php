@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\AzharilaundryMigrate;
+use App\Console\Commands\ResetKataSandiAdminOwner;
 use App\Http\Middleware\PastikanAkunAktif;
 use App\Http\Middleware\PastikanPeran;
 use App\Support\Database\AzharilaundrySchemaContract;
@@ -62,7 +63,7 @@ return Application::configure(basePath: dirname(__DIR__))
             })->name('health.ready');
         },
     )
-    ->withCommands([AzharilaundryMigrate::class])
+    ->withCommands([AzharilaundryMigrate::class, ResetKataSandiAdminOwner::class])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
 

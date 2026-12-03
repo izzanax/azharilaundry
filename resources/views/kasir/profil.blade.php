@@ -13,7 +13,7 @@
         </dl>
         <form class="form-grid" method="post" action="{{ route('kasir.profil.surel') }}">
             @csrf @method('PUT')
-            <div class="form-field span-full"><label for="alamat_surel">Alamat surel (opsional)</label><input id="alamat_surel" type="email" name="alamat_surel" maxlength="100" value="{{ old('alamat_surel', $pengguna->alamat_surel) }}" autocomplete="email"><span class="field-hint">Pemulihan melalui email memerlukan SMTP dan konfigurasi yang benar.</span></div>
+            <div class="form-field span-full"><label for="alamat_surel">Alamat surel (opsional)</label><input id="alamat_surel" type="email" name="alamat_surel" maxlength="100" value="{{ old('alamat_surel', $pengguna->alamat_surel) }}" autocomplete="email"><span class="field-hint">Email bersifat opsional dan tidak digunakan untuk pemulihan kata sandi.</span></div>
             <div class="form-actions span-full"><button class="button button-secondary" type="submit">Simpan alamat surel</button></div>
         </form>
     </section>

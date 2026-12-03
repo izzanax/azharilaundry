@@ -121,7 +121,8 @@ Pada setiap perubahan, telusuri alur aktual dan sebutkan file/method yang benar-
 - Password dari formulir Admin untuk akun Kasir; minimum 12 karakter dan di-hash menggunakan Laravel.
 - Kasir dapat mengganti password sendiri; tidak ada kewajiban mengganti saat login pertama.
 - Email verification tidak diwajibkan.
-- Reset password Kasir dibantu Admin; mekanisme email reset tidak menjadi kebutuhan aktif karena email opsional dan SMTP belum terkonfirmasi.
+- Reset password Kasir dilakukan melalui kode sekali pakai yang diterbitkan Admin, disimpan sebagai hash, berlaku 15 menit, dan diblokir setelah maksimal lima percobaan gagal. Alasan penerbitan masuk ke audit log dalam transaksi yang sama. Tidak ada alur reset email meskipun login dengan email tetap didukung.
+- Recovery akun Admin/Owner yang sudah ada dilakukan melalui Artisan Command yang hanya berjalan di terminal interaktif; hanya hash password yang berubah. Command tidak mengubah role, email, atau status akun.
 - Form manajemen Kasir tidak boleh mengubah Owner.
 - Password lama/bentuk plaintext tidak boleh dapat dibaca dari database/log.
 

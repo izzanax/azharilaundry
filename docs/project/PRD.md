@@ -118,9 +118,9 @@ Ketentuan:
 - **FR-AUTH-05:** Password minimal 12 karakter. Validasi panjang juga harus kompatibel dengan bcrypt; input di atas 72 byte ditolak secara aman jika bcrypt digunakan.
 - **FR-AUTH-06:** Password hanya disimpan dalam bentuk hash Laravel. Password baru yang dibuat Kasir tidak dapat dibaca kembali oleh Admin.
 - **FR-AUTH-07:** Kasir dapat mengganti password sendiri melalui pengaturan akun dan tidak wajib menggantinya pada login pertama.
-- **FR-AUTH-08:** Bila Kasir lupa password, Admin membantu melakukan reset melalui mekanisme reset akun yang tersedia. Email opsional tidak menjadi prasyarat pemulihan.
+- **FR-AUTH-08:** Bila Kasir lupa password, Admin memverifikasi identitas, menerbitkan kode reset sekali pakai yang berlaku 15 menit, dan menyampaikan kode secara aman. Kode disimpan dalam bentuk hash, hanya dapat digunakan sekali, serta diblokir setelah maksimal lima percobaan gagal. Alasan penerbitan wajib dicatat pada audit log dalam transaksi yang sama. Email opsional tidak menjadi prasyarat pemulihan.
 - **FR-AUTH-09:** Email opsional, formatnya divalidasi saat diisi, dan tidak memerlukan verifikasi email untuk pembuatan akun atau login.
-- **FR-AUTH-10:** Admin dapat mengelola akun Kasir (edit/status aktif/reset). Penghapusan permanen hanya boleh bila tidak ada relasi operasional/riwayat yang harus dipertahankan; jika ada, nonaktifkan.
+- **FR-AUTH-10:** Admin dapat mengelola akun Kasir (edit/status aktif/reset). Reset Kasir hanya melalui kode pemulihan Admin; tidak ada alur reset password email. Akun Admin/Owner yang sudah ada dapat dipulihkan melalui Artisan Command terminal-interaktif yang hanya mengubah hash password. Penghapusan permanen hanya boleh bila tidak ada relasi operasional/riwayat yang harus dipertahankan; jika ada, nonaktifkan.
 - **FR-AUTH-11:** Kebijakan pengelolaan akun Owner tidak diubah oleh pembaruan ini. Form manajemen Kasir tidak boleh mengubah role menjadi Owner.
 - **FR-AUTH-12:** Role dan otorisasi diperiksa di server pada setiap aksi sensitif; username unik dan role wajib berupa nilai yang sah.
 

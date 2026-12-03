@@ -49,7 +49,7 @@ Owner tetap read-only. Kebijakan akun Owner tidak diubah dalam pembaruan dokumen
 7. Tidak ada registrasi mandiri dan tidak ada kewajiban mengganti password saat login pertama.
 8. Kasir dapat mengubah password sendiri melalui pengaturan akun.
 
-Admin tidak dapat membaca kembali password baru Kasir setelah password di-hash. Admin dapat membantu reset password melalui mekanisme reset akun yang tersedia. Email tidak wajib dan tidak dipakai sebagai prasyarat verifikasi atau pemulihan.
+Admin tidak dapat membaca kembali password baru Kasir setelah password di-hash. Jika Kasir lupa password, Admin memverifikasi identitas dan menerbitkan kode sekali pakai yang berlaku 15 menit. Kode disimpan sebagai hash, diblokir setelah maksimal lima percobaan gagal, dan hanya dapat digunakan sekali. Alasan penerbitan disimpan ke `catatan_aktivitas_pengguna` dalam transaksi database yang sama; log tidak boleh memuat kode maupun hash kode. Tidak ada reset password melalui email. Pemulihan akun Admin/Owner yang sudah ada hanya melalui Artisan Command terminal-interaktif; command tidak memiliki route publik dan hanya mengubah hash password, tanpa mengubah role, email, atau status akun.
 
 ### 3.2 Akses dan keamanan
 

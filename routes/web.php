@@ -16,12 +16,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function (): void {
     Route::get('/masuk', [MasukController::class, 'tampilkan'])->name('masuk');
     Route::post('/masuk', [MasukController::class, 'proses'])->name('masuk.proses');
-    Route::get('/lupa-kata-sandi', [PemulihanKataSandiController::class, 'formulirPermintaan'])->name('kata-sandi.minta');
-    Route::post('/lupa-kata-sandi', [PemulihanKataSandiController::class, 'kirimTautan'])->name('kata-sandi.kirim');
-    Route::get('/reset-kata-sandi/{token}', [PemulihanKataSandiController::class, 'formulirReset'])->name('kata-sandi.form');
-    Route::post('/reset-kata-sandi', [PemulihanKataSandiController::class, 'reset'])->name('kata-sandi.reset');
     Route::get('/reset-kasir', [PemulihanKataSandiController::class, 'formulirKasir'])->name('kasir.reset.form');
-    Route::post('/reset-kasir', [PemulihanKataSandiController::class, 'resetKasir'])->name('kasir.reset');
+    Route::post('/reset-kasir', [PemulihanKataSandiController::class, 'resetKasir'])->middleware('throttle:10,1')->name('kasir.reset');
 });
 
 Route::middleware(['auth', 'akun.aktif'])->group(function (): void {

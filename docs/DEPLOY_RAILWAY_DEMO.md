@@ -52,7 +52,7 @@ Isi di service aplikasi, bukan di repository. Jangan pernah mengirim nilai rahas
 | `MAIL_MAILER` | `log` |
 | `RAILPACK_SKIP_MIGRATIONS` | `true` |
 
-`APP_TIMEZONE` tidak perlu ditambahkan: `config/app.php` menetapkan UTC dan kode operasional mengonversi waktu bisnis secara eksplisit ke Asia/Jakarta. `FILESYSTEM_DISK` juga tidak perlu diubah untuk alur demo yang ada. `SESSION_DRIVER=file` dan `CACHE_STORE=file` cocok untuk satu replica; restart dapat menghapus session/cache. `MAIL_MAILER=log` tidak mengirim email reset ke pengguna. Jangan mengaktifkan replica tambahan sebelum session bersama dikonfigurasi.
+`APP_TIMEZONE` tidak perlu ditambahkan: `config/app.php` menetapkan UTC dan kode operasional mengonversi waktu bisnis secara eksplisit ke Asia/Jakarta. `FILESYSTEM_DISK` juga tidak perlu diubah untuk alur demo yang ada. `SESSION_DRIVER=file` dan `CACHE_STORE=file` cocok untuk satu replica; restart dapat menghapus session/cache. Aplikasi tidak menyediakan reset password melalui email; `MAIL_MAILER=log` tidak digunakan sebagai jalur pemulihan. Login memakai email tetap didukung bila alamat surel akun terisi. Jangan mengaktifkan replica tambahan sebelum session bersama dikonfigurasi.
 
 Railway menyediakan `MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, dan `MYSQLPASSWORD` pada service database. Reference `${{MySQL.*}}` memakai private address; jangan memakai `MYSQL_PUBLIC_URL` untuk koneksi aplikasi.
 
@@ -102,6 +102,14 @@ Readiness memverifikasi konektivitas dan status migration/baseline dengan query 
 3. Masukkan nama, username, email bila ada, dan password melalui prompt tersembunyi. Password minimal 12 karakter, dibatasi 72 byte untuk bcrypt, dan di-hash. Command idempotent untuk username dan role yang sama; jika akun itu sudah ada, tidak membuat duplikat. Jangan masukkan password sebagai argumen, variable build, atau command non-interaktif.
 4. Setelah akun Admin dibuat, login dan buat akun Kasir melalui UI. Gunakan hanya data sintetis yang tidak merujuk orang nyata.
 5. Jangan jalankan `DatabaseSeeder`; ia membuat Laravel `users` Test User, bukan akun Azharilaundry. Jangan jalankan `db:seed`.
+
+Untuk pemulihan password akun Admin/Owner yang sudah ada, gunakan hanya terminal interaktif service aplikasi:
+
+```text
+php artisan azharilaundry:reset-kata-sandi
+```
+
+Command meminta username, konfirmasi tindakan, lalu password baru dan konfirmasi melalui prompt tersembunyi. Password tidak boleh diberikan sebagai argumen. Command hanya mengubah hash password; role, email, dan status akun tidak diubah. Jika akun berstatus nonaktif, command tidak mengaktifkannya. Jangan jalankan command ini sebagai bagian pre-deploy atau startup.
 
 ## 7. Verifikasi koneksi dan log
 

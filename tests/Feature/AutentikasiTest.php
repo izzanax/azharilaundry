@@ -30,6 +30,19 @@ class AutentikasiTest extends TestCase
             $tabel->dateTime('dibuat_pada')->useCurrent();
             $tabel->dateTime('diperbarui_pada')->nullable();
         });
+
+        Schema::create('bantuan_penggantian_kata_sandi_kasir', function ($tabel): void {
+            $tabel->bigIncrements('nomor_bantuan_penggantian_kata_sandi');
+            $tabel->unsignedBigInteger('nomor_pengguna_kasir');
+            $tabel->unsignedBigInteger('nomor_pengguna_admin_penerbit');
+            $tabel->string('nilai_hash_kode_penggantian', 100);
+            $tabel->dateTime('berlaku_sampai');
+            $tabel->dateTime('digunakan_pada')->nullable();
+            $tabel->dateTime('dibatalkan_pada')->nullable();
+            $tabel->unsignedSmallInteger('jumlah_percobaan_gagal')->default(0);
+            $tabel->dateTime('dibuat_pada')->useCurrent();
+            $tabel->dateTime('diperbarui_pada')->nullable();
+        });
         Schema::create('catatan_aktivitas_pengguna', function ($tabel): void {
             $tabel->bigIncrements('nomor_catatan_aktivitas');
             $tabel->unsignedBigInteger('nomor_pengguna_pelaku')->nullable();

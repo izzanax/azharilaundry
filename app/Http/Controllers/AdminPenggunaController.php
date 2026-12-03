@@ -147,15 +147,23 @@ class AdminPenggunaController extends Controller
 
         $kode = bin2hex(random_bytes(32));
         DB::transaction(function () use ($pengguna, $request, $kode, $alasan): void {
+            // Kunci akun agar dua penerbitan serentak tidak meninggalkan dua kode aktif.
+            $akunTerkunci = Pengguna::query()
+                ->whereKey($pengguna->getKey())
+                ->where('peran_pengguna', Pengguna::PERAN_KASIR)
+                ->where('status_akun_aktif', true)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $waktuSekarang = now();
 
             DB::table('bantuan_penggantian_kata_sandi_kasir')
-                ->where('nomor_pengguna_kasir', $pengguna->getKey())
+                ->where('nomor_pengguna_kasir', $akunTerkunci->getKey())
                 ->whereNull('digunakan_pada')->whereNull('dibatalkan_pada')
                 ->update(['dibatalkan_pada' => $waktuSekarang]);
 
             DB::table('bantuan_penggantian_kata_sandi_kasir')->insert([
-                'nomor_pengguna_kasir' => $pengguna->getKey(),
+                'nomor_pengguna_kasir' => $akunTerkunci->getKey(),
                 'nomor_pengguna_admin_penerbit' => $request->user()->getKey(),
                 'nilai_hash_kode_penggantian' => Hash::make($kode),
                 'berlaku_sampai' => $waktuSekarang->copy()->addMinutes(15),
@@ -168,7 +176,7 @@ class AdminPenggunaController extends Controller
                 'nomor_pengguna_pelaku' => $request->user()->getKey(),
                 'nama_tindakan' => 'terbitkan_kode_pemulihan_kasir',
                 'jenis_data_sasaran' => 'pengguna',
-                'nomor_data_sasaran' => $pengguna->getKey(),
+                'nomor_data_sasaran' => $akunTerkunci->getKey(),
                 'data_sebelumnya' => null,
                 'data_sesudahnya' => json_encode([
                     'status' => 'kode_diterbitkan',

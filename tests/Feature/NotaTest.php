@@ -45,7 +45,7 @@ class NotaTest extends TestCase
         Schema::create('transaksi', function ($table): void {
             $table->bigIncrements('nomor_urutan_transaksi');
             $table->string('kode_transaksi', 40)->unique();
-            $table->unsignedBigInteger('nomor_pelanggan')->unique();
+            $table->unsignedBigInteger('nomor_pelanggan')->index('ix_transaksi_nomor_pelanggan');
             $table->unsignedBigInteger('nomor_pengguna_pembuat');
             $table->unsignedBigInteger('nomor_pengguna_kasir_penanggung_jawab')->nullable();
             $table->unsignedBigInteger('nomor_pengguna_pencatat')->nullable();

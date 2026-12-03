@@ -116,6 +116,55 @@ class DashboardLaporanTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_ringkasan_periode_kasir_memakai_seluruh_riwayat_pribadi_bukan_hanya_pekerjaan_aktif(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-22 10:00:00', 'Asia/Jakarta'));
+        $kasirA = $this->pengguna('kasir', 'Kasir A');
+        $kasirB = $this->pengguna('kasir', 'Kasir B');
+        $transaksiMilik = $this->transaksi($kasirA, [
+            'kode_transaksi' => 'AZH-KASIR-PERIODE-MILIK',
+            'waktu_transaksi' => '2026-11-21 17:00:00',
+            'status_laundry' => 'sudah_diambil',
+            'status_pembayaran' => 'lunas',
+            'total_tagihan_rupiah' => 16000,
+        ]);
+        $transaksiPernahDitugaskan = $this->transaksi($kasirB, [
+            'kode_transaksi' => 'AZH-KASIR-PERIODE-TUGAS',
+            'waktu_transaksi' => '2026-11-21 17:00:00',
+            'status_laundry' => 'sudah_diambil',
+            'status_pembayaran' => 'lunas',
+            'total_tagihan_rupiah' => 24000,
+        ]);
+        $transaksiLuarCakupan = $this->transaksi($kasirB, [
+            'kode_transaksi' => 'AZH-KASIR-PERIODE-LUAR',
+            'waktu_transaksi' => '2026-11-21 17:00:00',
+            'status_laundry' => 'sudah_diambil',
+            'status_pembayaran' => 'lunas',
+            'total_tagihan_rupiah' => 30000,
+        ]);
+        $this->penugasan($transaksiPernahDitugaskan, $kasirA);
+        DB::table('riwayat_penugasan_transaksi')
+            ->where('nomor_urutan_transaksi', $transaksiPernahDitugaskan->nomor_urutan_transaksi)
+            ->update(['status_penugasan' => 'dicabut', 'waktu_pencabutan_penugasan' => '2026-11-21 16:00:00']);
+        $this->pembayaran($transaksiMilik, $kasirA, 16000, 16000, 0, 'sah', '2026-11-21 17:15:00');
+        $this->pembayaran($transaksiPernahDitugaskan, $kasirB, 24000, 24000, 0, 'sah', '2026-11-21 17:15:00');
+        $this->pembayaran($transaksiLuarCakupan, $kasirB, 30000, 30000, 0, 'sah', '2026-11-21 17:15:00');
+
+        $response = $this->actingAs($kasirA)->get(route('beranda'))->assertOk()
+            ->assertSee('Transaksi dibuat · total tagihan Rp40.000')
+            ->assertSee('Pembayaran sah efektif: Rp40.000')
+            ->assertSee('Pernah dibuat atau ditugaskan kepada Anda')
+            ->assertDontSee('AZH-KASIR-PERIODE-LUAR');
+        preg_match(
+            '/<div class="stat-top">Sudah ditangani<\\/div><div class="stat-value">(\\d+)<\\/div>/',
+            $response->getContent(),
+            $jumlahSelesai,
+        );
+        $this->assertSame('2', $jumlahSelesai[1] ?? null);
+
+        Carbon::setTestNow();
+    }
+
     public function test_laporan_filter_tanggal_jakarta_status_dan_transaksi_harian_bulan(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-22 10:00:00', 'Asia/Jakarta'));
@@ -283,7 +332,7 @@ class DashboardLaporanTest extends TestCase
         Schema::create('transaksi', function ($table): void {
             $table->bigIncrements('nomor_urutan_transaksi');
             $table->string('kode_transaksi', 40)->unique();
-            $table->unsignedBigInteger('nomor_pelanggan')->unique();
+            $table->unsignedBigInteger('nomor_pelanggan')->index('ix_transaksi_nomor_pelanggan');
             $table->unsignedBigInteger('nomor_pengguna_pembuat');
             $table->unsignedBigInteger('nomor_pengguna_kasir_penanggung_jawab')->nullable();
             $table->unsignedBigInteger('nomor_pengguna_pencatat')->nullable();

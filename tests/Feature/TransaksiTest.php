@@ -62,7 +62,7 @@ class TransaksiTest extends TestCase
         Schema::create('transaksi', function ($t): void {
             $t->bigIncrements('nomor_urutan_transaksi');
             $t->string('kode_transaksi', 40)->unique();
-            $t->unsignedBigInteger('nomor_pelanggan')->unique();
+            $t->unsignedBigInteger('nomor_pelanggan')->index('ix_transaksi_nomor_pelanggan');
             $t->unsignedBigInteger('nomor_pengguna_pembuat');
             $t->unsignedBigInteger('nomor_pengguna_kasir_penanggung_jawab')->nullable();
             $t->unsignedBigInteger('nomor_pengguna_pencatat')->nullable();
@@ -132,6 +132,22 @@ class TransaksiTest extends TestCase
         $this->post(route('transaksi.simpan'), $payload)->assertRedirect();
         $this->assertSame(1, DB::table('transaksi')->count());
         $this->assertSame(1, DB::table('pelanggan')->count());
+    }
+
+    public function test_satu_pelanggan_dapat_memiliki_beberapa_transaksi(): void
+    {
+        $this->actingAs($this->buatKasir())->post(route('transaksi.simpan'), $this->payload())->assertRedirect();
+        $transaksi = (array) DB::table('transaksi')->first();
+        unset($transaksi['nomor_urutan_transaksi']);
+        $transaksi['kode_transaksi'] .= '-ulang';
+        $transaksi['kunci_pencegah_pengiriman_transaksi_ganda'] = (string) Str::uuid();
+
+        DB::table('transaksi')->insert($transaksi);
+
+        $this->assertSame(
+            2,
+            DB::table('transaksi')->where('nomor_pelanggan', $transaksi['nomor_pelanggan'])->count(),
+        );
     }
 
     public function test_counter_tanggal_yang_sudah_ada_dilanjutkan(): void

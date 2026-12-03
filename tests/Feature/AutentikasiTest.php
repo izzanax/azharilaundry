@@ -405,9 +405,6 @@ class AutentikasiTest extends TestCase
         $this->artisan('azharilaundry:buat-akun-awal admin')
             ->expectsQuestion('Nama lengkap', 'Izza')
             ->expectsQuestion('Nama pengguna', 'izza')
-            ->expectsQuestion('Alamat surel', 'alamat-baru@example.test')
-            ->expectsQuestion('Kata sandi (minimal 12 karakter)', 'kata-sandi-uji-123')
-            ->expectsQuestion('Ulangi kata sandi', 'kata-sandi-uji-123')
             ->expectsOutputToContain('Nama pengguna sudah digunakan.')
             ->assertExitCode(1);
 
@@ -421,7 +418,7 @@ class AutentikasiTest extends TestCase
         $this->artisan('azharilaundry:buat-akun-awal admin')
             ->expectsQuestion('Nama lengkap', 'Izza')
             ->expectsQuestion('Nama pengguna', 'izza-baru')
-            ->expectsQuestion('Alamat surel', 'izzaadian03@gmail.com')
+            ->expectsQuestion('Alamat surel (opsional)', 'izzaadian03@gmail.com')
             ->expectsQuestion('Kata sandi (minimal 12 karakter)', 'kata-sandi-uji-123')
             ->expectsQuestion('Ulangi kata sandi', 'kata-sandi-uji-123')
             ->expectsOutputToContain('Alamat surel sudah digunakan.')
@@ -435,7 +432,7 @@ class AutentikasiTest extends TestCase
         $this->artisan('azharilaundry:buat-akun-awal admin')
             ->expectsQuestion('Nama lengkap', 'Izza')
             ->expectsQuestion('Nama pengguna', 'izza-pendek')
-            ->expectsQuestion('Alamat surel', 'izza-pendek@example.test')
+            ->expectsQuestion('Alamat surel (opsional)', 'izza-pendek@example.test')
             ->expectsQuestion('Kata sandi (minimal 12 karakter)', 'pendek')
             ->expectsQuestion('Ulangi kata sandi', 'pendek')
             ->expectsOutputToContain('Kata sandi minimal 12 karakter.')
@@ -444,7 +441,7 @@ class AutentikasiTest extends TestCase
         $this->artisan('azharilaundry:buat-akun-awal admin')
             ->expectsQuestion('Nama lengkap', 'Izza')
             ->expectsQuestion('Nama pengguna', 'izza-konfirmasi')
-            ->expectsQuestion('Alamat surel', 'izza-konfirmasi@example.test')
+            ->expectsQuestion('Alamat surel (opsional)', 'izza-konfirmasi@example.test')
             ->expectsQuestion('Kata sandi (minimal 12 karakter)', 'kata-sandi-uji-123')
             ->expectsQuestion('Ulangi kata sandi', 'kata-sandi-berbeda-123')
             ->expectsOutputToContain('Konfirmasi kata sandi tidak cocok.')
@@ -460,13 +457,52 @@ class AutentikasiTest extends TestCase
         $this->artisan('azharilaundry:buat-akun-awal admin')
             ->expectsQuestion('Nama lengkap', 'Izza')
             ->expectsQuestion('Nama pengguna', 'izza-panjang')
-            ->expectsQuestion('Alamat surel', 'izza-panjang@example.test')
+            ->expectsQuestion('Alamat surel (opsional)', 'izza-panjang@example.test')
             ->expectsQuestion('Kata sandi (minimal 12 karakter)', $kataSandiPanjang)
             ->expectsQuestion('Ulangi kata sandi', $kataSandiPanjang)
             ->expectsOutputToContain('72 byte untuk Bcrypt.')
             ->assertExitCode(1);
 
         $this->assertDatabaseCount('pengguna', 0);
+    }
+
+    public function test_perintah_akun_awal_menerima_email_kosong(): void
+    {
+        $this->artisan('azharilaundry:buat-akun-awal admin')
+            ->expectsQuestion('Nama lengkap', 'Admin Demo')
+            ->expectsQuestion('Nama pengguna', 'admin-demo')
+            ->expectsQuestion('Alamat surel (opsional)', '')
+            ->expectsQuestion('Kata sandi (minimal 12 karakter)', 'kata-sandi-uji-123')
+            ->expectsQuestion('Ulangi kata sandi', 'kata-sandi-uji-123')
+            ->expectsConfirmation('Buat akun admin untuk admin-demo?', 'yes')
+            ->expectsOutputToContain('Akun berhasil dibuat.')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseHas('pengguna', [
+            'nama_pengguna' => 'admin-demo',
+            'alamat_surel' => null,
+            'peran_pengguna' => Pengguna::PERAN_ADMIN,
+        ]);
+        $this->assertNotSame(
+            'kata-sandi-uji-123',
+            Pengguna::query()->where('nama_pengguna', 'admin-demo')->value('nilai_hash_kata_sandi'),
+        );
+    }
+
+    public function test_perintah_akun_awal_idempotent_untuk_username_dan_role_yang_sama(): void
+    {
+        $admin = $this->buatPengguna([
+            'nama_pengguna' => 'admin-utama',
+            'peran_pengguna' => Pengguna::PERAN_ADMIN,
+        ]);
+
+        $this->artisan('azharilaundry:buat-akun-awal admin')
+            ->expectsQuestion('Nama lengkap', $admin->nama_lengkap)
+            ->expectsQuestion('Nama pengguna', $admin->nama_pengguna)
+            ->expectsOutputToContain('Akun awal sudah tersedia; tidak ada perubahan.')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseCount('pengguna', 1);
     }
 
     private function buatPengguna(array $atribut = []): Pengguna

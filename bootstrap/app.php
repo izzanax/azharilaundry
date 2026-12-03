@@ -64,6 +64,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([AzharilaundryMigrate::class])
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             'akun.aktif' => PastikanAkunAktif::class,
             'peran' => PastikanPeran::class,

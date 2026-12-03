@@ -12,6 +12,6 @@
         <div class="form-field"><label for="kata_sandi">Kata sandi</label><input id="kata_sandi" name="kata_sandi" type="password" autocomplete="current-password" required></div>
         <div class="auth-links"><button class="button button-block" type="submit">Masuk</button></div>
     </form>
-    <nav class="auth-links" aria-label="Bantuan akun"><a class="text-link" href="{{ route('kata-sandi.minta') }}">Lupa kata sandi?</a><a class="text-link" href="{{ route('kasir.reset.form') }}">Pemulihan akun Kasir</a></nav>
+    <nav class="auth-links" aria-label="Bantuan akun"><a class="text-link" href="{{ route('kasir.reset.form') }}">Pemulihan akun Kasir</a></nav>
     <p class="auth-note">Akun dibuat oleh Admin. Tidak tersedia pendaftaran mandiri atau akun pelanggan.</p>
 @endsection

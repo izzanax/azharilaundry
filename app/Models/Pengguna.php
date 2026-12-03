@@ -69,11 +69,6 @@ class Pengguna extends Authenticatable
         return 'token_pengingat_sesi';
     }
 
-    public function getEmailForPasswordReset(): string
-    {
-        return (string) $this->alamat_surel;
-    }
-
     public function routeNotificationForMail($notification = null): ?string
     {
         return $this->alamat_surel;

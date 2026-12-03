@@ -139,21 +139,45 @@ class AdminPenggunaController extends Controller
     {
         $this->pastikanKasir($pengguna);
         abort_unless($pengguna->status_akun_aktif, 404);
-        $request->validate(['alasan' => ['required', 'string', 'max:2000']]);
+        $data = $request->validate(['alasan' => ['required', 'string', 'max:2000']]);
+        $alasan = trim($data['alasan']);
+        if ($alasan === '') {
+            return back()->withErrors(['alasan' => 'Alasan penerbitan wajib diisi.']);
+        }
 
         $kode = bin2hex(random_bytes(32));
-        DB::transaction(function () use ($pengguna, $request, $kode): void {
+        DB::transaction(function () use ($pengguna, $request, $kode, $alasan): void {
+            $waktuSekarang = now();
+
             DB::table('bantuan_penggantian_kata_sandi_kasir')
                 ->where('nomor_pengguna_kasir', $pengguna->getKey())
                 ->whereNull('digunakan_pada')->whereNull('dibatalkan_pada')
-                ->update(['dibatalkan_pada' => now()]);
+                ->update(['dibatalkan_pada' => $waktuSekarang]);
+
             DB::table('bantuan_penggantian_kata_sandi_kasir')->insert([
                 'nomor_pengguna_kasir' => $pengguna->getKey(),
                 'nomor_pengguna_admin_penerbit' => $request->user()->getKey(),
                 'nilai_hash_kode_penggantian' => Hash::make($kode),
-                'berlaku_sampai' => now()->addMinutes(15),
+                'berlaku_sampai' => $waktuSekarang->copy()->addMinutes(15),
                 'jumlah_percobaan_gagal' => 0,
-                'dibuat_pada' => now(),
+                'dibuat_pada' => $waktuSekarang,
+            ]);
+
+            // Audit tersimpan dalam transaksi yang sama. Kode dan hash tidak pernah dicatat.
+            DB::table('catatan_aktivitas_pengguna')->insert([
+                'nomor_pengguna_pelaku' => $request->user()->getKey(),
+                'nama_tindakan' => 'terbitkan_kode_pemulihan_kasir',
+                'jenis_data_sasaran' => 'pengguna',
+                'nomor_data_sasaran' => $pengguna->getKey(),
+                'data_sebelumnya' => null,
+                'data_sesudahnya' => json_encode([
+                    'status' => 'kode_diterbitkan',
+                    'masa_berlaku_menit' => 15,
+                    'maks_percobaan_gagal' => 5,
+                ], JSON_THROW_ON_ERROR),
+                'alasan_tindakan' => $alasan,
+                'nomor_permintaan' => null,
+                'waktu_aktivitas' => $waktuSekarang,
             ]);
         });
 

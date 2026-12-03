@@ -53,7 +53,9 @@ Bedakan secara eksplisit:
 - Password minimal 12 karakter; validasi harus mempertimbangkan batas byte hashing bcrypt (jika digunakan, jangan diam-diam memotong password di atas 72 byte).
 - Simpan password dalam hash Laravel. Jangan log/tampilkan password yang sudah disimpan.
 - Kasir boleh mengganti password sendiri; tidak wajib mengganti saat login pertama.
-- Jika Kasir lupa password, reset dibantu Admin melalui mekanisme yang sudah disepakati/diimplementasikan. Jangan mengandalkan email yang opsional atau belum diverifikasi.
+- Jika Kasir lupa password, Admin memverifikasi identitas dan menerbitkan kode reset sekali pakai selama 15 menit. Kode disimpan sebagai hash, percobaan salah dibatasi maksimal lima kali per kode, dan alasan penerbitan wajib dicatat di `catatan_aktivitas_pengguna` dalam transaksi yang sama. Jangan log kode/hash atau mengandalkan email.
+- Tidak ada fitur lupa/reset password melalui email. Login dengan username atau email tetap didukung; email tetap opsional.
+- Pemulihan Admin/Owner untuk akun yang sudah ada hanya melalui `php artisan azharilaundry:reset-kata-sandi` pada terminal interaktif. Command tidak menerima password sebagai argumen, tidak memiliki route publik, dan hanya mengubah hash password. Jangan mengubah role, email, atau status akun.
 - Admin dapat mengubah status akun Kasir dan melakukan reset; penghapusan permanen hanya jika tidak ada relasi/riwayat yang perlu dipertahankan, jika ada nonaktifkan.
 - Kebijakan akun Owner tidak diubah. Jangan menambahkan fitur buat/ubah Owner melalui form Kasir.
 - Jangan menambahkan atau menjalankan kolom `wajib_ganti_kata_sandi` untuk kebijakan yang sudah dibatalkan.
@@ -97,7 +99,7 @@ Bedakan secara eksplisit:
 - Audit runtime read-only pernah mengonfirmasi koneksi Laravel ke MySQL `azharilaundry`.
 - Struktur kolom tabel `pengguna` menggunakan nama aktual seperti `nama_pengguna`, `nilai_hash_kata_sandi`, `alamat_surel`, `peran_pengguna`, dan `status_akun_aktif`; selalu periksa model/schema sebelum menyebut field.
 - Build Vite pernah berhasil dan `public/build/manifest.json` tersedia. Jangan menjalankan instalasi/build ulang tanpa kebutuhan.
-- SMTP belum terkonfirmasi siap (`MAIL_MAILER=log` pernah tercatat); email tidak boleh dianggap berfungsi nyata.
+- SMTP belum terkonfirmasi siap (`MAIL_MAILER=log` pernah tercatat). Fitur reset password email sudah dihapus; login dengan email tetap didukung dan email tetap opsional.
 
 ## 5. Larangan dan pengamanan database
 

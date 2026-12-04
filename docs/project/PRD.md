@@ -181,8 +181,8 @@ Ketentuan:
 - **FR-DASH-02:** Kasir memiliki pemisahan pekerjaan aktif dan riwayat selesai; pekerjaan selesai tidak boleh terlihat seperti data hilang.
 - **FR-DASH-03:** Cakupan riwayat pribadi Kasir meliputi transaksi yang dibuat sendiri atau pernah ditugaskan kepadanya. Riwayat selesai bersifat read-only.
 - **FR-DASH-04:** Pesanan selesai pada ringkasan kinerja Kasir berarti transaksi berstatus `sudah_diambil` dan `lunas`.
-- **FR-DASH-05:** Periode mingguan/bulanan pesanan selesai mengikuti waktu perubahan status menjadi `sudah_diambil` pada riwayat status, ditampilkan menurut zona waktu Asia/Jakarta.
-- **FR-DASH-06:** Ringkasan hari/bulan transaksi dibuat menggunakan waktu transaksi; ringkasan pembayaran menggunakan waktu penerimaan uang. Label pada UI harus membedakan kedua basis tanggal tersebut.
+- **FR-DASH-05:** Periode mingguan/bulanan pesanan selesai dikelompokkan menurut tanggal pesanan dibuat (`transaksi.waktu_transaksi`), bukan tanggal perubahan status. Transaksi tetap harus berstatus `sudah_diambil` dan `lunas`; batas periode mengikuti zona waktu Asia/Jakarta.
+- **FR-DASH-06:** Ringkasan hari/minggu/bulan transaksi dibuat menggunakan waktu transaksi; ringkasan pembayaran menggunakan waktu penerimaan uang. Label pada UI harus membedakan kedua basis tanggal tersebut.
 - **FR-DASH-07:** Ringkasan Kasir hanya dalam cakupan transaksi yang dibuat atau pernah ditugaskan kepadanya; tidak membuka laporan global outlet.
 - **FR-REP-01:** Admin dan Owner melihat laporan global dengan filter tanggal/status/layanan sesuai fitur yang tersedia.
 - **FR-REP-02:** Laporan memisahkan total tagihan, pembayaran sah efektif, pembatalan, dan refund. Kembalian tidak dihitung sebagai pendapatan/pembayaran efektif.

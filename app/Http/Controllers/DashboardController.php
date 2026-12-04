@@ -16,27 +16,45 @@ class DashboardController extends Controller
         $pengguna = $request->user();
         $kasir = $pengguna->peran_pengguna === Pengguna::PERAN_KASIR;
         $cakupan = $this->cakupan($pengguna);
-        $hariIni = clone $cakupan;
-        [$awalHari, $awalBesok] = $this->rentangUtc(Carbon::now('Asia/Jakarta')->toDateString());
+        // Periode historis Kasir mencakup pesanan yang dibuat sendiri atau pernah ditugaskan,
+        // bukan hanya pekerjaan yang masih aktif. Admin dan Owner memakai seluruh outlet.
+        $cakupanPeriode = $kasir ? $this->cakupanKasirSemua($pengguna) : $this->cakupan($pengguna);
+
+        $sekarangJakarta = Carbon::now('Asia/Jakarta');
+        [$awalHari, $awalBesok] = $this->rentangUtc($sekarangJakarta->toDateString());
+        $awalMingguLokal = $sekarangJakarta->copy()->startOfWeek(Carbon::MONDAY);
+        [$awalMinggu, $awalMingguBerikutnya] = $this->rentangUtc(
+            $awalMingguLokal->toDateString(),
+            $awalMingguLokal->copy()->addDays(6)->toDateString()
+        );
+        $awalBulanLokal = $sekarangJakarta->copy()->startOfMonth();
+        [$awalBulan, $awalBulanBerikutnya] = $this->rentangUtc(
+            $awalBulanLokal->toDateString(),
+            $awalBulanLokal->copy()->endOfMonth()->toDateString()
+        );
+
+        $hariIni = clone $cakupanPeriode;
         $hariIni->where('t.waktu_transaksi', '>=', $awalHari)->where('t.waktu_transaksi', '<', $awalBesok);
-        $bulanIni = clone $cakupan;
-        $awalBulanLokal = Carbon::now('Asia/Jakarta')->startOfMonth();
-        [$awalBulan, $awalBulanBerikutnya] = $this->rentangUtc($awalBulanLokal->toDateString(), $awalBulanLokal->copy()->addMonth()->subDay()->toDateString());
+        $mingguIni = clone $cakupanPeriode;
+        $mingguIni->where('t.waktu_transaksi', '>=', $awalMinggu)->where('t.waktu_transaksi', '<', $awalMingguBerikutnya);
+        $bulanIni = clone $cakupanPeriode;
         $bulanIni->where('t.waktu_transaksi', '>=', $awalBulan)->where('t.waktu_transaksi', '<', $awalBulanBerikutnya);
 
         $ringkasan = $this->agregat(clone $cakupan);
-        $ringkasanKasir = $kasir ? $this->agregat($this->cakupanKasirSemua($pengguna)) : null;
+        $ringkasanKasir = $kasir ? $this->agregat(clone $cakupanPeriode) : null;
         $ringkasanHariIni = $this->agregat(clone $hariIni);
+        $ringkasanMingguIni = $this->agregat(clone $mingguIni);
         $ringkasanBulanIni = $this->agregat(clone $bulanIni);
-        $nominalPembayaran = $this->nominalPembayaran(clone $cakupan);
-        $nominalPembayaranHariIni = $this->nominalPembayaran(clone $cakupan, $awalHari, $awalBesok);
-        $nominalPembayaranBulanIni = $this->nominalPembayaran(clone $cakupan, $awalBulan, $awalBulanBerikutnya);
+        $nominalPembayaran = $this->nominalPembayaran(clone $cakupanPeriode);
+        $nominalPembayaranHariIni = $this->nominalPembayaran(clone $cakupanPeriode, $awalHari, $awalBesok);
+        $nominalPembayaranMingguIni = $this->nominalPembayaran(clone $cakupanPeriode, $awalMinggu, $awalMingguBerikutnya);
+        $nominalPembayaranBulanIni = $this->nominalPembayaran(clone $cakupanPeriode, $awalBulan, $awalBulanBerikutnya);
 
         $selesai = $kasir ? $this->querySelesai($pengguna)
             ->select('t.kode_transaksi', 't.total_tagihan_rupiah', 't.status_laundry', 't.status_pembayaran', 'selesai.waktu_selesai')
             ->orderByDesc('selesai.waktu_selesai')->limit(8)->get() : collect();
-        $selesaiMingguIni = $kasir ? $this->agregatSelesai($pengguna, Carbon::now('Asia/Jakarta')->startOfWeek()->setTimezone('UTC'), Carbon::now('Asia/Jakarta')->endOfWeek()->addSecond()->setTimezone('UTC')) : null;
-        $selesaiBulanIni = $kasir ? $this->agregatSelesai($pengguna, Carbon::now('Asia/Jakarta')->startOfMonth()->setTimezone('UTC'), Carbon::now('Asia/Jakarta')->endOfMonth()->addSecond()->setTimezone('UTC')) : null;
+        $selesaiMingguIni = $kasir ? $this->agregatSelesai($pengguna, $awalMinggu, $awalMingguBerikutnya) : null;
+        $selesaiBulanIni = $kasir ? $this->agregatSelesai($pengguna, $awalBulan, $awalBulanBerikutnya) : null;
 
         $daftar = (clone $cakupan)
             ->join('pengguna as pembuat', 'pembuat.nomor_pengguna', '=', 't.nomor_pengguna_pembuat')
@@ -53,8 +71,8 @@ class DashboardController extends Controller
         $penugasanAktif = $kasir ? null : DB::table('riwayat_penugasan_transaksi')->where('status_penugasan', 'aktif')->distinct()->count('nomor_urutan_transaksi');
 
         return view('dashboard', compact(
-            'pengguna', 'kasir', 'ringkasan', 'ringkasanHariIni', 'ringkasanBulanIni',
-            'nominalPembayaran', 'nominalPembayaranHariIni', 'nominalPembayaranBulanIni', 'daftar', 'penugasanAktif', 'selesai', 'selesaiMingguIni', 'selesaiBulanIni', 'ringkasanKasir'
+            'pengguna', 'kasir', 'ringkasan', 'ringkasanHariIni', 'ringkasanMingguIni', 'ringkasanBulanIni',
+            'nominalPembayaran', 'nominalPembayaranHariIni', 'nominalPembayaranMingguIni', 'nominalPembayaranBulanIni', 'daftar', 'penugasanAktif', 'selesai', 'selesaiMingguIni', 'selesaiBulanIni', 'ringkasanKasir'
         ));
     }
 
@@ -107,10 +125,12 @@ class DashboardController extends Controller
         });
     }
 
-    private function agregatSelesai(Pengguna $pengguna, Carbon $awal, Carbon $akhir): object
+    private function agregatSelesai(Pengguna $pengguna, string $awalUtc, string $akhirUtc): object
     {
-        return $this->querySelesai($pengguna)->where('selesai.waktu_selesai', '>=', $awal->format('Y-m-d H:i:s'))
-            ->where('selesai.waktu_selesai', '<', $akhir->format('Y-m-d H:i:s'))
+        // Kelompokkan pesanan selesai berdasarkan tanggal transaksi dibuat,
+        // sementara waktu_selesai tetap dipakai untuk urutan/tampilan riwayat.
+        return $this->querySelesai($pengguna)->where('t.waktu_transaksi', '>=', $awalUtc)
+            ->where('t.waktu_transaksi', '<', $akhirUtc)
             ->selectRaw('COUNT(DISTINCT t.nomor_urutan_transaksi) as jumlah_transaksi')
             ->selectRaw('COALESCE(SUM(t.total_tagihan_rupiah), 0) as total_tagihan_rupiah')->first();
     }

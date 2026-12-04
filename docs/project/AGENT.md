@@ -83,9 +83,9 @@ Bedakan secara eksplisit:
 ### 3.5 Dashboard dan laporan
 
 - Kasir: pekerjaan aktif terpisah dari riwayat selesai. Riwayat pribadi mencakup transaksi dibuat sendiri/pernah ditugaskan; selesai read-only.
-- Pesanan selesai pada ringkasan pribadi: `sudah_diambil` dan `lunas`; periode minggu/bulan menggunakan timestamp perubahan ke `sudah_diambil` di riwayat status.
-- Periode transaksi dihitung dari waktu transaksi; periode pembayaran dari waktu penerimaan uang.
-- Ringkasan harian/bulanan Kasir harus memakai cakupan tanggung jawab personal yang sesuai, bukan hanya query pekerjaan aktif.
+- Pesanan selesai pada ringkasan pribadi: `sudah_diambil` dan `lunas`; periode minggu/bulan dikelompokkan berdasarkan waktu pesanan dibuat (`transaksi.waktu_transaksi`). Waktu perubahan status tetap dipakai untuk menampilkan kapan pesanan benar-benar selesai.
+- Ringkasan transaksi harian/mingguan/bulanan dihitung dari waktu transaksi; ringkasan pembayaran dari waktu penerimaan uang.
+- Ringkasan periode Kasir harus memakai cakupan tanggung jawab personal (dibuat sendiri atau pernah ditugaskan), bukan hanya query pekerjaan aktif.
 - Admin dan Owner mendapat ringkasan/laporan global yang sama; Owner read-only.
 - Jangan menyebut total tagihan/penerimaan sebagai laba bersih.
 

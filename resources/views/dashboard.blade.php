@@ -33,10 +33,10 @@
             </div>
         </section>
         <section aria-labelledby="ringkasan-selesai" class="panel">
-            <div class="panel-heading"><div><h2 id="ringkasan-selesai">Ringkasan transaksi selesai</h2><p>Selesai berarti sudah diambil dan Lunas; waktu mengikuti perubahan ke status sudah diambil.</p></div></div>
+            <div class="panel-heading"><div><h2 id="ringkasan-selesai">Ringkasan transaksi selesai</h2><p>Selesai berarti status sudah diambil dan pembayaran lunas; minggu/bulan mengikuti tanggal pesanan dibuat.</p></div></div>
             <div class="stats-grid">
-                <article class="stat-card"><div class="stat-top">Selesai minggu ini</div><div class="stat-value">{{ (int) $selesaiMingguIni->jumlah_transaksi }}</div><div class="stat-foot">Transaksi</div></article>
-                <article class="stat-card"><div class="stat-top">Selesai bulan ini</div><div class="stat-value">{{ (int) $selesaiBulanIni->jumlah_transaksi }}</div><div class="stat-foot">Transaksi</div></article>
+                <article class="stat-card"><div class="stat-top">Selesai · pesanan minggu ini</div><div class="stat-value">{{ (int) $selesaiMingguIni->jumlah_transaksi }}</div><div class="stat-foot">Sudah diambil dan lunas</div></article>
+                <article class="stat-card"><div class="stat-top">Selesai · pesanan bulan ini</div><div class="stat-value">{{ (int) $selesaiBulanIni->jumlah_transaksi }}</div><div class="stat-foot">Sudah diambil dan lunas</div></article>
                 <article class="stat-card"><div class="stat-top">Transaksi lunas</div><div class="stat-value">{{ (int) $ringkasanKasir->jumlah_lunas }}</div><div class="stat-foot">Seluruh riwayat dalam cakupan</div></article>
                 <article class="stat-card"><div class="stat-top">Total nilai transaksi</div><div class="stat-value">Rp{{ number_format((int) $ringkasanKasir->total_tagihan_rupiah, 0, ',', '.') }}</div><div class="stat-foot">Seluruh cakupan Kasir</div></article>
             </div>
@@ -67,10 +67,11 @@
     @endif
 
     <section aria-labelledby="ringkasan-periode">
-        <div class="panel-heading"><div><h2 id="ringkasan-periode">Ringkasan periode · Asia/Jakarta</h2><p>Transaksi mengikuti waktu transaksi; pembayaran mengikuti waktu penerimaan uang.</p></div></div>
+        <div class="panel-heading"><div><h2 id="ringkasan-periode">Ringkasan periode · Asia/Jakarta</h2><p>Jumlah dan tagihan dikelompokkan menurut waktu pesanan dibuat; pembayaran sah mengikuti waktu penerimaan uang.</p></div></div>
         <div class="stats-grid">
             <article class="stat-card"><div class="stat-top">Hari ini · {{ now('Asia/Jakarta')->format('d-m-Y') }}</div><div class="stat-value">{{ (int) $ringkasanHariIni->total_transaksi }}</div><div class="stat-foot">Transaksi dibuat · total tagihan Rp{{ number_format((int) $ringkasanHariIni->total_tagihan_rupiah, 0, ',', '.') }}</div><div class="stat-foot">Pembayaran sah efektif: Rp{{ number_format($nominalPembayaranHariIni, 0, ',', '.') }}</div><div class="stat-accent"></div></article>
-            <article class="stat-card"><div class="stat-top">Bulan ini · {{ now('Asia/Jakarta')->format('m/Y') }}</div><div class="stat-value">{{ (int) $ringkasanBulanIni->total_transaksi }}</div><div class="stat-foot">Transaksi · tagihan Rp{{ number_format((int) $ringkasanBulanIni->total_tagihan_rupiah, 0, ',', '.') }}</div><div class="stat-foot">Pembayaran sah: Rp{{ number_format($nominalPembayaranBulanIni, 0, ',', '.') }}</div><div class="stat-accent"></div></article>
+            <article class="stat-card"><div class="stat-top">Minggu ini · {{ now('Asia/Jakarta')->startOfWeek(1)->format('d-m') }}–{{ now('Asia/Jakarta')->endOfWeek(1)->format('d-m-Y') }}</div><div class="stat-value">{{ (int) $ringkasanMingguIni->total_transaksi }}</div><div class="stat-foot">Transaksi dibuat · total tagihan Rp{{ number_format((int) $ringkasanMingguIni->total_tagihan_rupiah, 0, ',', '.') }}</div><div class="stat-foot">Pembayaran sah efektif: Rp{{ number_format($nominalPembayaranMingguIni, 0, ',', '.') }}</div><div class="stat-accent"></div></article>
+            <article class="stat-card"><div class="stat-top">Bulan ini · {{ now('Asia/Jakarta')->format('m/Y') }}</div><div class="stat-value">{{ (int) $ringkasanBulanIni->total_transaksi }}</div><div class="stat-foot">Transaksi dibuat · total tagihan Rp{{ number_format((int) $ringkasanBulanIni->total_tagihan_rupiah, 0, ',', '.') }}</div><div class="stat-foot">Pembayaran sah efektif: Rp{{ number_format($nominalPembayaranBulanIni, 0, ',', '.') }}</div><div class="stat-accent"></div></article>
         </div>
     </section>
 

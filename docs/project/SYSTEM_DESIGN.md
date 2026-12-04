@@ -139,14 +139,14 @@ Cakupan operasional memuat transaksi yang dibuat Kasir tersebut dan belum `sudah
 
 - Cakupan riwayat pribadi meliputi transaksi yang dibuat Kasir atau pernah ditugaskan kepadanya (riwayat penugasan, bukan hanya penugasan yang sedang aktif).
 - Pesanan yang dihitung selesai harus `sudah_diambil` dan `lunas`.
-- Ringkasan mingguan/bulanan selesai menggunakan waktu perubahan pada `riwayat_perubahan_status_laundry` ketika `status_sesudahnya = sudah_diambil`, dibatasi dengan rentang waktu lokal Asia/Jakarta yang dikonversi ke UTC bila kolom disimpan dalam UTC.
+- Ringkasan mingguan/bulanan selesai mengelompokkan transaksi berdasarkan `transaksi.waktu_transaksi` (tanggal pesanan dibuat), dengan syarat status saat ini `sudah_diambil` dan `lunas`. Batas minggu Senin–Minggu dan bulan dihitung dalam Asia/Jakarta lalu dikonversi ke UTC bila kolom disimpan dalam UTC. `riwayat_perubahan_status_laundry.waktu_perubahan` tetap menjadi waktu aktual yang ditampilkan pada daftar riwayat selesai.
 - Riwayat ringkas di dashboard menampilkan transaksi selesai terbaru; detail dibuka melalui route detail yang diizinkan.
 - Ringkasan ini adalah kinerja/aktivitas transaksi dalam cakupan Kasir, bukan laporan keuangan global outlet.
 
 ### 9.3 Periode transaksi dan pembayaran
 
-- Ringkasan transaksi harian/bulanan berdasarkan `waktu_transaksi`.
-- Ringkasan pembayaran harian/bulanan berdasarkan `waktu_penerimaan_uang` dari payment record sah efektif.
+- Ringkasan transaksi harian/mingguan/bulanan berdasarkan `transaksi.waktu_transaksi`.
+- Ringkasan pembayaran harian/mingguan/bulanan berdasarkan `pembayaran.waktu_penerimaan_uang` dari payment record sah efektif.
 - Label harus menyatakan basis waktu yang digunakan agar pengguna tidak menyamakan tanggal transaksi dengan tanggal uang diterima.
 - Untuk Kasir, kedua ringkasan harus memakai cakupan pribadi yang konsisten (dibuat sendiri atau pernah ditugaskan) bila dimaksudkan sebagai ringkasan seluruh tanggung jawabnya. Jangan gunakan filter pekerjaan aktif untuk metrik historis.
 - Admin dan Owner memakai cakupan global.

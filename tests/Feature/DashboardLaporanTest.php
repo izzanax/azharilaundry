@@ -92,7 +92,7 @@ class DashboardLaporanTest extends TestCase
         $this->assertSame(1, DB::table('transaksi')->where('nomor_urutan_transaksi', $transaksiSelesai->nomor_urutan_transaksi)->count());
     }
 
-    public function test_dashboard_kasir_meringkas_selesai_dengan_waktu_perubahan_dan_menampilkan_riwayat(): void
+    public function test_dashboard_kasir_menampilkan_riwayat_selesai_tetapi_periode_mengikuti_tanggal_pesanan(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-23 10:00:00', 'Asia/Jakarta'));
         $kasir = $this->pengguna('kasir');
@@ -112,7 +112,92 @@ class DashboardLaporanTest extends TestCase
 
         $this->actingAs($kasir)->get(route('beranda'))->assertOk()
             ->assertSee('Ringkasan transaksi selesai')->assertSee('AZH-SELESAI-RIWAYAT')
-            ->assertSee('Selesai minggu ini')->assertSee('Rp27.000');
+            ->assertSee('Selesai · pesanan minggu ini')
+            ->assertViewHas('selesaiMingguIni', fn ($ringkasan) => (int) $ringkasan->jumlah_transaksi === 0)
+            ->assertViewHas('selesaiBulanIni', fn ($ringkasan) => (int) $ringkasan->jumlah_transaksi === 0);
+        Carbon::setTestNow();
+    }
+
+    public function test_ringkasan_periode_kasir_admin_dan_owner_memakai_tanggal_pesanan_dan_cakupan_role(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-23 10:00:00', 'Asia/Jakarta'));
+        $kasirA = $this->pengguna('kasir', 'Kasir A');
+        $kasirB = $this->pengguna('kasir', 'Kasir B');
+
+        $catatSelesai = function (object $transaksi, Pengguna $kasir, string $waktu): void {
+            DB::table('riwayat_perubahan_status_laundry')->insert([
+                'nomor_urutan_transaksi' => $transaksi->nomor_urutan_transaksi,
+                'status_sebelumnya' => 'siap_diambil',
+                'status_sesudahnya' => 'sudah_diambil',
+                'nomor_pengguna_pengubah' => $kasir->getKey(),
+                'waktu_perubahan' => $waktu,
+            ]);
+        };
+
+        // Pesanan lama yang baru diambil minggu ini: tidak masuk periode pesanan November.
+        $pesananOktober = $this->transaksi($kasirA, [
+            'kode_transaksi' => 'AZH-PERIODE-OKTOBER',
+            'waktu_transaksi' => '2026-10-01 04:00:00',
+            'status_laundry' => 'sudah_diambil',
+            'status_pembayaran' => 'lunas',
+        ]);
+        $this->pembayaran($pesananOktober, $kasirA, 10000, 10000, 0, 'sah', '2026-11-22 04:00:00');
+        $catatSelesai($pesananOktober, $kasirA, '2026-11-22 04:00:00');
+
+        $pesananMingguKasirA = $this->transaksi($kasirA, [
+            'kode_transaksi' => 'AZH-PERIODE-MINGGU-A',
+            'waktu_transaksi' => '2026-11-23 02:00:00',
+            'status_laundry' => 'sudah_diambil',
+            'status_pembayaran' => 'lunas',
+        ]);
+        $this->pembayaran($pesananMingguKasirA, $kasirA, 18000, 20000, 2000, 'sah', '2026-11-23 04:00:00');
+        $catatSelesai($pesananMingguKasirA, $kasirA, '2026-11-23 04:00:00');
+
+        $pesananBulanKasirA = $this->transaksi($kasirA, [
+            'kode_transaksi' => 'AZH-PERIODE-BULAN-A',
+            'waktu_transaksi' => '2026-11-10 04:00:00',
+            'status_laundry' => 'sudah_diambil',
+            'status_pembayaran' => 'lunas',
+        ]);
+        $this->pembayaran($pesananBulanKasirA, $kasirA, 15000, 15000, 0, 'sah', '2026-11-11 04:00:00');
+        $catatSelesai($pesananBulanKasirA, $kasirA, '2026-11-11 05:00:00');
+
+        $pesananMingguKasirB = $this->transaksi($kasirB, [
+            'kode_transaksi' => 'AZH-PERIODE-MINGGU-B',
+            'waktu_transaksi' => '2026-11-23 03:00:00',
+            'status_laundry' => 'sudah_diambil',
+            'status_pembayaran' => 'lunas',
+        ]);
+        $this->pembayaran($pesananMingguKasirB, $kasirB, 12000, 12000, 0, 'sah', '2026-11-23 05:00:00');
+        $catatSelesai($pesananMingguKasirB, $kasirB, '2026-11-23 05:00:00');
+
+        $pesananAktifKasirA = $this->transaksi($kasirA, [
+            'kode_transaksi' => 'AZH-PERIODE-AKTIF-A',
+            'waktu_transaksi' => '2026-11-23 06:00:00',
+            'status_laundry' => 'diproses',
+            'status_pembayaran' => 'belum_dibayar',
+        ]);
+
+        $kasirResponse = $this->actingAs($kasirA)->get(route('beranda'))->assertOk()
+            ->assertViewHas('ringkasanMingguIni', fn ($nilai) => (int) $nilai->total_transaksi === 2)
+            ->assertViewHas('ringkasanBulanIni', fn ($nilai) => (int) $nilai->total_transaksi === 3)
+            ->assertViewHas('selesaiMingguIni', fn ($nilai) => (int) $nilai->jumlah_transaksi === 1)
+            ->assertViewHas('selesaiBulanIni', fn ($nilai) => (int) $nilai->jumlah_transaksi === 2);
+        $kasirResponse->assertSee('Minggu ini');
+
+        $admin = $this->pengguna('admin', 'Admin');
+        $this->actingAs($admin)->get(route('beranda'))->assertOk()
+            ->assertViewHas('ringkasanMingguIni', fn ($nilai) => (int) $nilai->total_transaksi === 3)
+            ->assertViewHas('ringkasanBulanIni', fn ($nilai) => (int) $nilai->total_transaksi === 4)
+            ->assertSee('Minggu ini');
+
+        $owner = $this->pengguna('owner', 'Owner');
+        $this->actingAs($owner)->get(route('beranda'))->assertOk()
+            ->assertViewHas('ringkasanMingguIni', fn ($nilai) => (int) $nilai->total_transaksi === 3)
+            ->assertViewHas('ringkasanBulanIni', fn ($nilai) => (int) $nilai->total_transaksi === 4)
+            ->assertSee('Minggu ini');
+
+        $this->assertSame(1, DB::table('transaksi')->where('nomor_urutan_transaksi', $pesananAktifKasirA->nomor_urutan_transaksi)->count());
         Carbon::setTestNow();
     }
 

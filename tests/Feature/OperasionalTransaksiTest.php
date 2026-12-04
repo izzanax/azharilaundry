@@ -35,7 +35,7 @@ class OperasionalTransaksiTest extends TestCase
         Schema::create('transaksi', function ($table): void {
             $table->bigIncrements('nomor_urutan_transaksi');
             $table->string('kode_transaksi', 40)->unique();
-            $table->unsignedBigInteger('nomor_pelanggan')->unique();
+            $table->unsignedBigInteger('nomor_pelanggan')->index('ix_transaksi_nomor_pelanggan');
             $table->unsignedBigInteger('nomor_pengguna_pembuat');
             $table->unsignedBigInteger('nomor_pengguna_kasir_penanggung_jawab')->nullable();
             $table->unsignedBigInteger('nomor_pengguna_pencatat')->nullable();
@@ -150,6 +150,31 @@ class OperasionalTransaksiTest extends TestCase
         $this->get(route('transaksi.selesai', $transaksi))->assertForbidden();
     }
 
+    public function test_tombol_aksi_biru_detail_kasir_memiliki_class_terarah_tanpa_mengubah_tombol_lain(): void
+    {
+        $kasir = $this->pengguna('kasir');
+        $transaksi = $this->transaksi($kasir, 'siap_diambil', 'belum_dibayar');
+
+        $response = $this->actingAs($kasir)
+            ->get(route('transaksi.detail', $transaksi->kode_transaksi))
+            ->assertOk()
+            ->assertSee('Catat pembayaran tunai')
+            ->assertSee('Pratinjau nota')
+            ->assertSee('Riwayat nota')
+            ->assertSee('Simpan status');
+
+        $html = $response->getContent();
+        $this->assertSame(2, substr_count($html, 'class="transaksi-detail-primary-action'));
+        $this->assertStringContainsString(
+            '<button class="rounded bg-blue-700 px-4 py-2 font-semibold text-white" type="submit">Simpan status</button>',
+            $html,
+        );
+        $this->assertStringContainsString(
+            'class="rounded-lg border border-blue-700 px-4 py-2.5 font-semibold text-blue-800"',
+            $html,
+        );
+    }
+
     public function test_perubahan_status_mengabaikan_kolom_sensitive_yang_dimanipulasi(): void
     {
         $kasir = $this->pengguna('kasir');
@@ -219,6 +244,9 @@ class OperasionalTransaksiTest extends TestCase
         $pembuat = $this->pengguna('kasir');
         $transaksi = $this->transaksi($pembuat);
         $this->actingAs($this->pengguna('owner'))->patch(route('transaksi.status', $transaksi), ['status_laundry' => 'siap_diambil'])->assertForbidden();
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
         $this->actingAs($this->pengguna('kasir'))->patch(route('transaksi.status', $transaksi), ['status_laundry' => 'siap_diambil'])->assertForbidden();
         $this->assertSame(0, DB::table('riwayat_perubahan_status_laundry')->count());
     }
@@ -323,6 +351,9 @@ class OperasionalTransaksiTest extends TestCase
         $transaksi = $this->transaksi($kasir);
         $payload = ['nomor_pengguna_kasir' => $kasir->getKey()];
         $this->actingAs($kasir)->put(route('admin.transaksi.penugasan.tetapkan', $transaksi), $payload)->assertForbidden();
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
         $this->actingAs($this->pengguna('owner'))->delete(route('admin.transaksi.penugasan.cabut', $transaksi))->assertForbidden();
         $this->assertSame(0, DB::table('riwayat_penugasan_transaksi')->count());
     }
@@ -368,11 +399,20 @@ class OperasionalTransaksiTest extends TestCase
         $admin = $this->pengguna('admin');
         $transaksi = $this->transaksi($pembuat, 'diproses', 'belum_dibayar', now('UTC')->subDays(20));
         $this->actingAs($admin)->put(route('admin.transaksi.penugasan.tetapkan', $transaksi), ['nomor_pengguna_kasir' => $kasir->getKey()]);
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
         $this->actingAs($kasir)->get(route('transaksi.detail', $transaksi->kode_transaksi))->assertOk();
         $this->patch(route('transaksi.status', $transaksi), ['status_laundry' => 'siap_diambil'])->assertSessionHas('status');
         $this->post(route('pembayaran.simpan', $transaksi), ['uang_diterima_rupiah' => 12000, 'kunci_pencegah_pencatatan_pembayaran_ganda' => (string) Str::uuid()])->assertRedirect();
         $this->assertSame('lunas', $transaksi->fresh()->status_pembayaran);
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
         $this->actingAs($admin)->delete(route('admin.transaksi.penugasan.cabut', $transaksi));
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
         $this->actingAs($kasir)->patch(route('transaksi.status', $transaksi), ['status_laundry' => 'sudah_diambil'])->assertForbidden();
         $this->post(route('pembayaran.simpan', $transaksi), ['uang_diterima_rupiah' => 12000, 'kunci_pencegah_pencatatan_pembayaran_ganda' => (string) Str::uuid()])->assertForbidden();
     }
@@ -385,9 +425,15 @@ class OperasionalTransaksiTest extends TestCase
         $transaksi = $this->transaksi($pembuat);
         $this->actingAs($pembuat)->patch(route('transaksi.estimasi', $transaksi), ['tanggal_estimasi_selesai' => '2026-12-01'])->assertSessionHas('status');
         $this->assertSame(1, DB::table('riwayat_perubahan_estimasi')->count());
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
         $this->actingAs($admin)->patch(route('transaksi.estimasi', $transaksi), ['tanggal_estimasi_selesai' => '2026-12-02'])->assertSessionHasErrors('alasan_perubahan');
         $this->patch(route('transaksi.estimasi', $transaksi), ['tanggal_estimasi_selesai' => '2026-12-02', 'alasan_perubahan' => 'Penyesuaian hasil pemeriksaan'])->assertSessionHas('status');
         DB::table('riwayat_penugasan_transaksi')->insert(['nomor_urutan_transaksi' => $transaksi->getKey(), 'nomor_pengguna_kasir_yang_ditugaskan' => $kasirTugas->getKey(), 'sumber_penugasan' => 'admin', 'nomor_pengguna_admin_pemberi_penugasan' => $admin->getKey(), 'waktu_penugasan' => now(), 'status_penugasan' => 'aktif']);
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
         $this->actingAs($kasirTugas)->patch(route('transaksi.estimasi', $transaksi), ['tanggal_estimasi_selesai' => '2026-12-03'])->assertForbidden();
         $this->assertSame(2, DB::table('riwayat_perubahan_estimasi')->count());
     }

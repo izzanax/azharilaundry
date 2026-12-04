@@ -30,7 +30,23 @@ class BuatAkunAwal extends Command
 
         $namaLengkap = $this->ask('Nama lengkap');
         $namaPengguna = $this->ask('Nama pengguna');
-        $alamatSurel = $this->ask('Alamat surel');
+        $existingUser = Pengguna::query()->where('nama_pengguna', $namaPengguna)->first();
+        if ($existingUser !== null) {
+            if ($existingUser->peran_pengguna === $peran) {
+                $this->info('Akun awal sudah tersedia; tidak ada perubahan.');
+
+                return self::SUCCESS;
+            }
+
+            $this->error('Nama pengguna sudah digunakan.');
+
+            return self::FAILURE;
+        }
+
+        $alamatSurel = $this->ask('Alamat surel (opsional)');
+        if ($alamatSurel === '') {
+            $alamatSurel = null;
+        }
         $kataSandi = $this->secret('Kata sandi (minimal 12 karakter)');
         $konfirmasi = $this->secret('Ulangi kata sandi');
 
@@ -42,7 +58,7 @@ class BuatAkunAwal extends Command
         ], [
             'nama_lengkap' => ['required', 'string', 'max:150'],
             'nama_pengguna' => ['required', 'string', 'max:80', 'unique:pengguna,nama_pengguna'],
-            'alamat_surel' => ['required', 'email', 'max:100', 'unique:pengguna,alamat_surel'],
+            'alamat_surel' => ['nullable', 'email', 'max:100', 'unique:pengguna,alamat_surel'],
             'kata_sandi' => ['required', 'string', 'min:12'],
         ], [
             'nama_lengkap.required' => 'Nama lengkap wajib diisi.',
@@ -50,7 +66,6 @@ class BuatAkunAwal extends Command
             'nama_pengguna.required' => 'Nama pengguna wajib diisi.',
             'nama_pengguna.max' => 'Nama pengguna maksimal 80 karakter.',
             'nama_pengguna.unique' => 'Nama pengguna sudah digunakan.',
-            'alamat_surel.required' => 'Alamat surel wajib diisi.',
             'alamat_surel.email' => 'Alamat surel tidak valid.',
             'alamat_surel.max' => 'Alamat surel maksimal 100 karakter.',
             'alamat_surel.unique' => 'Alamat surel sudah digunakan.',
@@ -69,7 +84,8 @@ class BuatAkunAwal extends Command
         if (is_string($namaPengguna) && Pengguna::query()->where('alamat_surel', $namaPengguna)->exists()) {
             $masalah[] = 'Nama pengguna bertabrakan dengan alamat surel akun lain.';
         }
-        if (is_string($alamatSurel) && Pengguna::query()->where('nama_pengguna', $alamatSurel)->exists()) {
+        if (is_string($alamatSurel)
+            && Pengguna::query()->where('nama_pengguna', $alamatSurel)->exists()) {
             $masalah[] = 'Alamat surel bertabrakan dengan nama pengguna akun lain.';
         }
 

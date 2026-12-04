@@ -47,6 +47,7 @@ Admin membutuhkan:
 - Melihat seluruh transaksi, dashboard global, laporan, dan audit log secara read-only untuk audit.
 - Mengelola layanan dan tarif.
 - Membuat, mengubah, mengaktifkan/menonaktifkan, serta mengelola/reset akun Kasir.
+- Menerbitkan kode pemulihan Kasir setelah memverifikasi identitas dan mengisi alasan wajib; penerbitan dicatat ke audit.
 - Saat membuat akun Kasir, Admin mengisi data dan menentukan password sendiri.
 - Melakukan koreksi administratif dan pembatalan dengan alasan wajib serta jejak audit.
 - Melakukan pencatatan susulan pembayaran hanya setelah memeriksa bahwa pembayaran belum tercatat.
@@ -54,7 +55,7 @@ Admin membutuhkan:
 
 ### 3.3 Owner
 
-Owner melihat seluruh transaksi, dashboard, laporan, dan audit log secara read-only. Pembaruan kebijakan akun pada dokumen ini **tidak mengubah** mekanisme akun, password, maupun hak akses Owner.
+Owner melihat seluruh transaksi, dashboard, laporan, dan audit log secara read-only. Pengecualian terbatas: Owner dapat menerbitkan kode pemulihan untuk Kasir aktif melalui halaman khusus. Ini bukan akses umum untuk melihat atau mengelola akun Kasir. Pembaruan ini tidak mengubah role, status, email, password, atau hak akses Owner lainnya.
 
 ## 4. Ruang lingkup MVP
 
@@ -63,6 +64,8 @@ Owner melihat seluruh transaksi, dashboard, laporan, dan audit log secara read-o
 - Login/logout dan autentikasi role-based untuk Kasir, Admin, dan Owner.
 - Tidak ada registrasi publik dan tidak ada akun pelanggan.
 - Manajemen akun Kasir oleh Admin.
+- Pemulihan Kasir dengan kode sekali pakai yang diterbitkan Admin/Owner setelah verifikasi langsung; tidak ada reset password melalui email.
+- Pemulihan darurat Admin/Owner melalui perintah Artisan interaktif pada terminal server.
 - Pengelolaan data pelanggan.
 - Master enam layanan dan tarif.
 - Transaksi dengan satu atau beberapa rincian layanan, nomor otomatis unik, snapshot harga/satuan/durasi, dan total server-side.
@@ -118,11 +121,14 @@ Ketentuan:
 - **FR-AUTH-05:** Password minimal 12 karakter. Validasi panjang juga harus kompatibel dengan bcrypt; input di atas 72 byte ditolak secara aman jika bcrypt digunakan.
 - **FR-AUTH-06:** Password hanya disimpan dalam bentuk hash Laravel. Password baru yang dibuat Kasir tidak dapat dibaca kembali oleh Admin.
 - **FR-AUTH-07:** Kasir dapat mengganti password sendiri melalui pengaturan akun dan tidak wajib menggantinya pada login pertama.
-- **FR-AUTH-08:** Bila Kasir lupa password, Admin membantu melakukan reset melalui mekanisme reset akun yang tersedia. Email opsional tidak menjadi prasyarat pemulihan.
+- **FR-AUTH-08:** Tidak tersedia tautan atau alur reset password mandiri melalui email. Login melalui email yang tersimpan tetap didukung.
 - **FR-AUTH-09:** Email opsional, formatnya divalidasi saat diisi, dan tidak memerlukan verifikasi email untuk pembuatan akun atau login.
 - **FR-AUTH-10:** Admin dapat mengelola akun Kasir (edit/status aktif/reset). Penghapusan permanen hanya boleh bila tidak ada relasi operasional/riwayat yang harus dipertahankan; jika ada, nonaktifkan.
 - **FR-AUTH-11:** Kebijakan pengelolaan akun Owner tidak diubah oleh pembaruan ini. Form manajemen Kasir tidak boleh mengubah role menjadi Owner.
 - **FR-AUTH-12:** Role dan otorisasi diperiksa di server pada setiap aksi sensitif; username unik dan role wajib berupa nilai yang sah.
+- **FR-AUTH-13:** Kasir meminta bantuan Admin secara langsung. Admin, atau Owner melalui halaman pemulihan khusus, dapat menerbitkan kode hanya setelah verifikasi identitas dan mengisi alasan wajib. Owner tidak mendapat akses manajemen akun umum.
+- **FR-AUTH-14:** Kode pemulihan berlaku 15 menit, disimpan sebagai hash, hanya berlaku satu kali untuk Kasir aktif, dan kode baru membatalkan kode sebelumnya. Maksimal lima kode salah; percobaan kelima membatalkan kode. Endpoint diberi rate limit dan pesan gagal tidak membocorkan keberadaan akun.
+- **FR-AUTH-15:** Catatan penerbitan menyimpan aktor, target, waktu, dan alasan; tidak menyimpan kode, hash kode, atau password. Pemulihan Admin/Owner hanya tersedia melalui command Artisan interaktif terminal, dengan prompt password tersembunyi, konfirmasi, validasi 12 karakter dan maksimum 72 byte bcrypt. Command hanya mengubah hash password.
 
 ### 6.2 Pelanggan
 
@@ -207,19 +213,20 @@ Ketentuan:
 
 1. Username wajib dan unik; email boleh kosong; tidak ada registrasi publik.
 2. Admin membuat akun Kasir dengan password yang diisi Admin; Kasir dapat menggantinya sendiri dan tidak dipaksa mengganti saat login pertama.
-3. Password tidak pernah disimpan/ditampilkan ulang dalam bentuk teks biasa.
-4. Dua transaksi untuk pelanggan sama tetap menjadi record terpisah; sistem tidak menggabungkan otomatis.
-5. Satu transaksi dapat memiliki lebih dari satu rincian layanan; semua subtotal dan total cocok dengan perhitungan server.
-6. Nama layanan tampil di dropdown; satuan dan harga tampil sebagai atribut informasi, bukan sebagai nama pilihan layanan.
-7. Confirmation Dialog ditampilkan sebelum penyimpanan final; Cancel tidak menyimpan transaksi, Confirm menyimpan tepat satu transaksi.
-8. Request ganda tidak membuat transaksi atau pembayaran ganda.
-9. Pembayaran kurang ditolak; uang pas menghasilkan kembalian nol; uang lebih menghasilkan kembalian tepat.
-10. Struk tidak dapat dicetak sebelum Lunas dan tersimpan.
-11. Status `sudah_diambil` ditolak bila belum Lunas.
-12. Pembatalan tidak menghapus transaksi/payment history; refund hanya dicatat jika uang benar-benar kembali.
-13. Kasir dapat menemukan pekerjaan aktif dan riwayat selesai dalam cakupan sendiri/penugasan; Owner tetap read-only.
-14. Admin dan Owner memperoleh angka laporan global yang konsisten; transaksi multi-rincian tetap dihitung sebagai satu transaksi.
-15. Ringkasan periode Kasir mencakup cakupan tanggung jawab yang sama dengan ringkasan pribadi dan riwayat yang dimaksud, dengan basis tanggal yang dijelaskan.
+3. Password tidak pernah disimpan/ditampilkan ulang dalam bentuk teks biasa. Tidak ada endpoint reset email; tabel dan migration historis `token_reset_kata_sandi` tetap dipertahankan dan tidak digunakan oleh alur aktif.
+4. Kode Kasir tercatat aman, sekali pakai, maksimal lima percobaan salah, kedaluwarsa setelah 15 menit, dan tidak dapat dipakai untuk akun nonaktif.
+5. Dua transaksi untuk pelanggan sama tetap menjadi record terpisah; sistem tidak menggabungkan otomatis.
+6. Satu transaksi dapat memiliki lebih dari satu rincian layanan; semua subtotal dan total cocok dengan perhitungan server.
+7. Nama layanan tampil di dropdown; satuan dan harga tampil sebagai atribut informasi, bukan sebagai nama pilihan layanan.
+8. Confirmation Dialog ditampilkan sebelum penyimpanan final; Cancel tidak menyimpan transaksi, Confirm menyimpan tepat satu transaksi.
+9. Request ganda tidak membuat transaksi atau pembayaran ganda.
+10. Pembayaran kurang ditolak; uang pas menghasilkan kembalian nol; uang lebih menghasilkan kembalian tepat.
+11. Struk tidak dapat dicetak sebelum Lunas dan tersimpan.
+12. Status `sudah_diambil` ditolak bila belum Lunas.
+13. Pembatalan tidak menghapus transaksi/payment history; refund hanya dicatat jika uang benar-benar kembali.
+14. Kasir dapat menemukan pekerjaan aktif dan riwayat selesai dalam cakupan sendiri/penugasan; Owner tetap read-only.
+15. Admin dan Owner memperoleh angka laporan global yang konsisten; transaksi multi-rincian tetap dihitung sebagai satu transaksi.
+16. Ringkasan periode Kasir mencakup cakupan tanggung jawab yang sama dengan ringkasan pribadi dan riwayat yang dimaksud, dengan basis tanggal yang dijelaskan.
 
 ## 9. Status implementasi yang diketahui per 23 November 2026
 

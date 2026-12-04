@@ -30,11 +30,12 @@ Pemisahan penting:
 | Melihat ringkasan pribadi operasional | Ya, dalam cakupan sendiri | Global | Global |
 | Mengelola layanan/harga | Tidak | Ya | Tidak |
 | Membuat/mengelola akun Kasir | Tidak | Ya | Tidak melalui alur normal |
+| Menerbitkan kode pemulihan Kasir aktif dengan alasan/audit | Tidak | Ya | Ya, hanya melalui halaman pemulihan khusus |
 | Mengubah akun Owner melalui form Kasir | Tidak | Tidak | Tidak melalui form tersebut |
 | Pembatalan dan koreksi komersial setelah lunas | Tidak | Ya, alasan/audit | Tidak |
 | Melihat audit log | Tidak | Ya, read-only | Ya, read-only |
 
-Owner tetap read-only. Kebijakan akun Owner tidak diubah dalam pembaruan dokumen ini.
+Owner tetap read-only untuk transaksi dan manajemen akun umum. Pengecualian yang terbatas adalah penerbitan kode pemulihan Kasir aktif melalui halaman khusus; tindakan ini tidak memberi Owner akses CRUD akun. Kebijakan role, status, email, dan password Owner tidak berubah.
 
 ## 3. Akun, login, dan password
 
@@ -49,7 +50,11 @@ Owner tetap read-only. Kebijakan akun Owner tidak diubah dalam pembaruan dokumen
 7. Tidak ada registrasi mandiri dan tidak ada kewajiban mengganti password saat login pertama.
 8. Kasir dapat mengubah password sendiri melalui pengaturan akun.
 
-Admin tidak dapat membaca kembali password baru Kasir setelah password di-hash. Admin dapat membantu reset password melalui mekanisme reset akun yang tersedia. Email tidak wajib dan tidak dipakai sebagai prasyarat verifikasi atau pemulihan.
+Admin tidak dapat membaca password Kasir setelah password di-hash. Reset mandiri melalui email tidak tersedia. Jika Kasir lupa password, ia menghubungi Admin; Admin memverifikasi identitas, mengisi alasan, lalu menerbitkan kode satu kali. Owner dapat menerbitkan kode yang sama hanya melalui halaman pemulihan khusus.
+
+Kode acak disimpan sebagai hash, berlaku 15 menit, hanya untuk akun Kasir aktif, dan kode baru membatalkan kode sebelumnya. Maksimal lima percobaan salah; percobaan kelima membatalkan kode. Endpoint pemakaian dan penerbitan memakai rate limit. Catatan audit menyimpan aktor, target, waktu, dan alasan tanpa kode/hash kode/password. Pemulihan Admin/Owner hanya melalui `php artisan azharilaundry:reset-kata-sandi` pada terminal server interaktif: username diminta, password tersembunyi dan dikonfirmasi, minimal 12 karakter dan maksimal 72 byte untuk bcrypt. Command hanya mengubah hash dan tidak mengaktifkan akun nonaktif.
+
+Migration historis dan tabel `token_reset_kata_sandi` tetap dipertahankan. Tidak ada route, Password Broker, atau alur aktif yang menggunakannya; penghapusan tabel bukan bagian dari perubahan ini.
 
 ### 3.2 Akses dan keamanan
 
@@ -61,7 +66,7 @@ Admin tidak dapat membaca kembali password baru Kasir setelah password di-hash. 
 - Jangan membuat alur registrasi publik.
 - Jangan menambah kolom `wajib_ganti_kata_sandi` hanya untuk kebijakan lama. Kolom itu tidak ada di database aktual saat audit dan tidak dibutuhkan pada kebijakan saat ini.
 - Email verification tidak diwajibkan. Kolom nullable untuk timestamp verifikasi yang mungkin sudah ada dapat tetap disimpan, tetapi tidak menjadi prasyarat login/pembuatan akun.
-- SMTP saat ini belum terverifikasi siap pakai; konfigurasi email tidak boleh diasumsikan aktif.
+- SMTP saat ini belum terverifikasi siap pakai. Email tetap dapat menjadi identitas login opsional, tetapi tidak digunakan untuk pemulihan password.
 
 ## 4. Data pelanggan
 
@@ -196,7 +201,7 @@ Pemeriksaan `DashboardController` yang dibagikan pengguna menunjukkan potensi bu
 ## 12. Kondisi gagal dan keamanan alur
 
 - Login salah/akun nonaktif: tolak dengan pesan aman.
-- Password reset: Admin membantu Kasir; tidak bergantung pada email terverifikasi.
+- Password reset email: tidak tersedia. Untuk Kasir, Admin/Owner yang berwenang menerbitkan kode berdasarkan verifikasi langsung; untuk Admin/Owner, pemulihan dilakukan melalui CLI interaktif server.
 - Kuantitas nol/negatif/pecahan atau unit tidak sesuai: tolak di server.
 - Master harga berubah: transaksi lama tetap memakai snapshot.
 - Submit transaksi/pembayaran berulang: idempotency/constraint mencegah duplikasi.

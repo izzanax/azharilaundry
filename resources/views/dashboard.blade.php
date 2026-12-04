@@ -26,7 +26,7 @@
             <div class="stats-grid">
                 <article class="stat-card"><div class="stat-top">Diproses</div><div class="stat-value">{{ (int) $ringkasan->jumlah_diproses }}</div><div class="stat-foot">Transaksi</div><div class="stat-accent"></div></article>
                 <article class="stat-card"><div class="stat-top">Siap Diambil</div><div class="stat-value">{{ (int) $ringkasan->jumlah_siap_diambil }}</div><div class="stat-foot">Transaksi</div><div class="stat-accent"></div></article>
-                <article class="stat-card"><div class="stat-top">Sudah ditangani</div><div class="stat-value">{{ (int) $ringkasan->jumlah_sudah_diambil }}</div><div class="stat-foot">Sesuai cakupan pembuat atau penugasan aktif</div><div class="stat-accent"></div></article>
+                <article class="stat-card"><div class="stat-top">Sudah ditangani</div><div class="stat-value">{{ (int) $ringkasanKasir->jumlah_selesai_lunas }}</div><div class="stat-foot">Pernah dibuat atau ditugaskan kepada Anda</div><div class="stat-accent"></div></article>
                 <article class="stat-card"><div class="stat-top">Belum Dibayar</div><div class="stat-value">{{ (int) $ringkasan->jumlah_belum_dibayar }}</div><div class="stat-foot">Transaksi</div><div class="stat-accent"></div></article>
                 <article class="stat-card"><div class="stat-top">Lunas</div><div class="stat-value">{{ (int) $ringkasan->jumlah_lunas }}</div><div class="stat-foot">Transaksi</div><div class="stat-accent"></div></article>
                 <article class="stat-card"><div class="stat-top">Total tagihan</div><div class="stat-value">Rp{{ number_format((int) $ringkasan->total_tagihan_rupiah, 0, ',', '.') }}</div><div class="stat-foot">Nilai transaksi dalam cakupan Anda</div><div class="stat-accent"></div></article>
@@ -34,7 +34,7 @@
         </section>
         <section aria-labelledby="ringkasan-selesai" class="panel">
             <div class="panel-heading"><div><h2 id="ringkasan-selesai">Ringkasan transaksi selesai</h2><p>Selesai berarti sudah diambil dan Lunas; waktu mengikuti perubahan ke status sudah diambil.</p></div></div>
-            <div class="stats-grid">
+            <div class="stats-grid four">
                 <article class="stat-card"><div class="stat-top">Selesai minggu ini</div><div class="stat-value">{{ (int) $selesaiMingguIni->jumlah_transaksi }}</div><div class="stat-foot">Transaksi</div></article>
                 <article class="stat-card"><div class="stat-top">Selesai bulan ini</div><div class="stat-value">{{ (int) $selesaiBulanIni->jumlah_transaksi }}</div><div class="stat-foot">Transaksi</div></article>
                 <article class="stat-card"><div class="stat-top">Transaksi lunas</div><div class="stat-value">{{ (int) $ringkasanKasir->jumlah_lunas }}</div><div class="stat-foot">Seluruh riwayat dalam cakupan</div></article>

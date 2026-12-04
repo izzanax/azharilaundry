@@ -140,6 +140,8 @@ class LayananTest extends TestCase
         foreach ([Pengguna::PERAN_KASIR, Pengguna::PERAN_OWNER] as $peran) {
             $this->actingAs($this->buatPengguna($peran))->get(route('layanan.index'))->assertOk();
             auth()->logout();
+            auth()->forgetGuards();
+            session()->flush();
         }
     }
 
@@ -154,6 +156,8 @@ class LayananTest extends TestCase
             $this->patch(route('layanan.admin.status', $layanan), ['status_layanan_aktif' => '0'])->assertForbidden();
             $this->delete(route('layanan.admin.hapus', $layanan))->assertForbidden();
             auth()->logout();
+            auth()->forgetGuards();
+            session()->flush();
         }
         $this->assertSame(9500, $layanan->fresh()->tarif_per_satuan_rupiah);
     }
@@ -170,6 +174,8 @@ class LayananTest extends TestCase
         $this->actingAs($this->buatPengguna(Pengguna::PERAN_KASIR))
             ->get(route('layanan.index'))->assertOk()->assertSee($aktif->nama_layanan)->assertDontSee('Layanan Nonaktif');
         auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
         $this->actingAs($this->buatPengguna(Pengguna::PERAN_OWNER))
             ->get(route('layanan.index'))->assertOk()->assertSee('Layanan Nonaktif');
     }
@@ -209,6 +215,49 @@ class LayananTest extends TestCase
                 ->assertSessionHasErrors('tarif_per_satuan_rupiah');
         }
         $this->assertDatabaseCount('layanan', 0);
+    }
+
+    public function test_command_inisialisasi_layanan_menambah_enam_layanan_dan_idempotent(): void
+    {
+        $this->artisan('azharilaundry:inisialisasi-layanan')
+            ->expectsConfirmation('Tambahkan layanan yang belum tersedia?', 'yes')
+            ->expectsOutputToContain('Dibuat: Cuci Reguler')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseCount('layanan', 6);
+        $this->assertDatabaseHas('layanan', [
+            'nama_layanan' => 'Cuci Sepatu',
+            'tarif_per_satuan_rupiah' => 35000,
+            'satuan_perhitungan' => 'pasang',
+            'lama_pengerjaan_hari' => 1,
+        ]);
+
+        $cuciReguler = Layanan::query()->where('nama_layanan', 'Cuci Reguler')->firstOrFail();
+        $cuciReguler->update(['tarif_per_satuan_rupiah' => 12345]);
+
+        $this->artisan('azharilaundry:inisialisasi-layanan')
+            ->assertExitCode(0)
+            ->expectsOutputToContain('Semua layanan awal sudah tersedia');
+
+        $this->assertDatabaseCount('layanan', 6);
+        $this->assertSame(12345, $cuciReguler->fresh()->tarif_per_satuan_rupiah);
+    }
+
+    public function test_command_inisialisasi_layanan_menghentikan_konflik_satuan(): void
+    {
+        Layanan::query()->create([
+            'nama_layanan' => 'Cuci Sepatu',
+            'satuan_perhitungan' => 'kg',
+            'tarif_per_satuan_rupiah' => 35000,
+            'lama_pengerjaan_hari' => 1,
+            'status_layanan_aktif' => true,
+        ]);
+
+        $this->artisan('azharilaundry:inisialisasi-layanan')
+            ->expectsOutputToContain('satuan existing kg, dibutuhkan pasang')
+            ->assertExitCode(1);
+
+        $this->assertDatabaseCount('layanan', 1);
     }
 
     public function test_estimasi_harus_bilangan_bulat_hari_positif(): void

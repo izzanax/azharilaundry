@@ -258,6 +258,9 @@ class PembayaranTest extends TestCase
         $transaksi = $this->transaksi($pemilik);
         $this->get(route('pembayaran.form', $transaksi))->assertRedirect(route('masuk'));
         $this->actingAs($lain)->post(route('pembayaran.simpan', $transaksi), ['uang_diterima_rupiah' => 12000, 'kunci_pencegah_pencatatan_pembayaran_ganda' => (string) Str::uuid()])->assertForbidden();
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
         $this->actingAs($this->pengguna('owner'))->post(route('pembayaran.simpan', $transaksi), ['uang_diterima_rupiah' => 12000, 'kunci_pencegah_pencatatan_pembayaran_ganda' => (string) Str::uuid()])->assertForbidden();
     }
 

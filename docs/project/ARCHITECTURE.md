@@ -121,7 +121,11 @@ Pada setiap perubahan, telusuri alur aktual dan sebutkan file/method yang benar-
 - Password dari formulir Admin untuk akun Kasir; minimum 12 karakter dan di-hash menggunakan Laravel.
 - Kasir dapat mengganti password sendiri; tidak ada kewajiban mengganti saat login pertama.
 - Email verification tidak diwajibkan.
-- Reset password Kasir dibantu Admin; mekanisme email reset tidak menjadi kebutuhan aktif karena email opsional dan SMTP belum terkonfirmasi.
+- Reset password mandiri melalui email tidak tersedia. Username dan email tersimpan tetap dapat dipakai untuk login.
+- Pemulihan Kasir menggunakan kode satu kali yang di-hash, berlaku 15 menit untuk akun aktif, dibatasi lima percobaan salah, dan dicatat dengan aktor/target/waktu/alasan tanpa menyimpan secret. Admin menerbitkan melalui pengelolaan akun; Owner hanya melalui halaman pemulihan khusus dan tidak mendapat CRUD akun.
+- Pemulihan Admin/Owner dilakukan melalui command `azharilaundry:reset-kata-sandi` pada terminal interaktif server; password tersembunyi, dikonfirmasi, minimal 12 karakter/maksimal 72 byte bcrypt, dan hanya hash yang diperbarui.
+- Password Broker dan route/view reset email tidak digunakan. Migration historis serta tabel `token_reset_kata_sandi` tetap ada dan tidak dihapus atau diubah oleh perubahan ini.
+- Kolom legacy `nomor_pengguna_admin_penerbit` pada tabel bantuan menyimpan ID penerbit (Admin atau Owner) dan tetap mengacu ke `pengguna`; rename/schema change tidak termasuk lingkup ini.
 - Form manajemen Kasir tidak boleh mengubah Owner.
 - Password lama/bentuk plaintext tidak boleh dapat dibaca dari database/log.
 

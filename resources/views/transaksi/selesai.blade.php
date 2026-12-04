@@ -15,7 +15,7 @@
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div><p class="text-sm font-medium uppercase tracking-wide text-slate-500">Detail transaksi</p><h1 class="mt-1 text-2xl font-semibold">{{ $transaksi->kode_transaksi }}</h1></div>
                 @if(auth()->user()->peran_pengguna === \App\Models\Pengguna::PERAN_KASIR && $bolehUbahStatus && $transaksi->status_pembayaran === 'belum_dibayar')
-                    <a class="rounded-lg bg-blue-700 px-4 py-2.5 font-semibold text-white" href="{{ route('pembayaran.form', $transaksi) }}">Catat pembayaran tunai</a>
+                    <a class="transaksi-detail-primary-action rounded-lg bg-blue-700 px-4 py-2.5 font-semibold text-white" href="{{ route('pembayaran.form', $transaksi) }}">Catat pembayaran tunai</a>
                 @endif
             </div>
             <dl class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -49,7 +49,7 @@
                 <p class="mt-1 text-sm text-slate-600">Pratinjau tidak menyimpan penerbitan atau mengunci estimasi. Permintaan cetak akan menyimpan snapshot lebih dahulu.</p>
                 <div class="mt-4 flex flex-wrap gap-3">
                     @if($admin || $bolehUbahStatus)
-                        <a class="rounded-lg bg-blue-700 px-4 py-2.5 font-semibold text-white" href="{{ route('nota.preview', $transaksi->kode_transaksi) }}">Pratinjau nota</a>
+                        <a class="transaksi-detail-primary-action rounded-lg bg-blue-700 px-4 py-2.5 font-semibold text-white" href="{{ route('nota.preview', $transaksi->kode_transaksi) }}">Pratinjau nota</a>
                     @endif
                     <a class="rounded-lg border border-blue-700 px-4 py-2.5 font-semibold text-blue-800" href="{{ route('nota.riwayat', $transaksi->kode_transaksi) }}">Riwayat nota</a>
                 </div>

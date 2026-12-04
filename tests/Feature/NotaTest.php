@@ -45,7 +45,7 @@ class NotaTest extends TestCase
         Schema::create('transaksi', function ($table): void {
             $table->bigIncrements('nomor_urutan_transaksi');
             $table->string('kode_transaksi', 40)->unique();
-            $table->unsignedBigInteger('nomor_pelanggan')->unique();
+            $table->unsignedBigInteger('nomor_pelanggan')->index('ix_transaksi_nomor_pelanggan');
             $table->unsignedBigInteger('nomor_pengguna_pembuat');
             $table->unsignedBigInteger('nomor_pengguna_kasir_penanggung_jawab')->nullable();
             $table->unsignedBigInteger('nomor_pengguna_pencatat')->nullable();
@@ -305,6 +305,9 @@ class NotaTest extends TestCase
         $snapshot = $penerbitan->data_nota_pada_saat_penerbitan;
         DB::table('transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())->update(['nama_pelanggan_saat_transaksi' => 'Data Berubah']);
 
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
         $this->actingAs($owner)->get(route('nota.riwayat', $transaksi->kode_transaksi))->assertOk()->assertSee('ASLI');
         $this->get(route('nota.snapshot', [$transaksi->kode_transaksi, $penerbitan->nomor_penerbitan_nota]))
             ->assertOk()->assertSee('Nama Pelanggan Asli')->assertDontSee('Data Berubah')->assertSee('Arsip baca saja')->assertDontSee('Terbitkan dan cetak');

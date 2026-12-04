@@ -40,6 +40,17 @@ class AdminPenggunaController extends Controller
         ]);
     }
 
+    public function indeksPemulihanKasir(): View
+    {
+        return view('owner.pemulihan-kasir', [
+            'pengguna' => Pengguna::query()
+                ->where('peran_pengguna', Pengguna::PERAN_KASIR)
+                ->where('status_akun_aktif', true)
+                ->orderBy('nama_lengkap')
+                ->get(['nomor_pengguna', 'nama_lengkap', 'nama_pengguna']),
+        ]);
+    }
+
     public function edit(Pengguna $pengguna): View
     {
         $this->pastikanKasir($pengguna);
@@ -137,23 +148,46 @@ class AdminPenggunaController extends Controller
 
     public function terbitkanKode(Request $request, Pengguna $pengguna): RedirectResponse
     {
+        abort_unless(in_array($request->user()->peran_pengguna, [
+            Pengguna::PERAN_ADMIN,
+            Pengguna::PERAN_OWNER,
+        ], true), 403);
+
         $this->pastikanKasir($pengguna);
         abort_unless($pengguna->status_akun_aktif, 404);
-        $request->validate(['alasan' => ['required', 'string', 'max:2000']]);
+        $data = $request->validate([
+            'alasan' => ['required', 'string', 'max:2000', 'regex:/\S/'],
+        ]);
 
         $kode = bin2hex(random_bytes(32));
-        DB::transaction(function () use ($pengguna, $request, $kode): void {
+        $waktuAktivitas = now();
+        DB::transaction(function () use ($pengguna, $request, $data, $kode, $waktuAktivitas): void {
+            $kasir = Pengguna::query()->whereKey($pengguna->getKey())->lockForUpdate()->firstOrFail();
+            $this->pastikanKasir($kasir);
+            abort_unless($kasir->status_akun_aktif, 404);
+
             DB::table('bantuan_penggantian_kata_sandi_kasir')
-                ->where('nomor_pengguna_kasir', $pengguna->getKey())
+                ->where('nomor_pengguna_kasir', $kasir->getKey())
                 ->whereNull('digunakan_pada')->whereNull('dibatalkan_pada')
                 ->update(['dibatalkan_pada' => now()]);
             DB::table('bantuan_penggantian_kata_sandi_kasir')->insert([
-                'nomor_pengguna_kasir' => $pengguna->getKey(),
+                'nomor_pengguna_kasir' => $kasir->getKey(),
                 'nomor_pengguna_admin_penerbit' => $request->user()->getKey(),
                 'nilai_hash_kode_penggantian' => Hash::make($kode),
                 'berlaku_sampai' => now()->addMinutes(15),
                 'jumlah_percobaan_gagal' => 0,
-                'dibuat_pada' => now(),
+                'dibuat_pada' => $waktuAktivitas,
+            ]);
+            DB::table('catatan_aktivitas_pengguna')->insert([
+                'nomor_pengguna_pelaku' => $request->user()->getKey(),
+                'nama_tindakan' => 'kode_pemulihan_kasir_diterbitkan',
+                'jenis_data_sasaran' => 'pengguna',
+                'nomor_data_sasaran' => $kasir->getKey(),
+                'data_sebelumnya' => null,
+                'data_sesudahnya' => null,
+                'alasan_tindakan' => $data['alasan'],
+                'nomor_permintaan' => null,
+                'waktu_aktivitas' => $waktuAktivitas,
             ]);
         });
 

@@ -40,7 +40,7 @@ Bedakan secara eksplisit:
 - Satu outlet laundry bernama Azharilaundry.
 - Metodologi akademik: RAD.
 - Tiga role: Kasir/Karyawan, Admin, Owner. Pelanggan tidak login.
-- Owner read-only. Jangan mengubah kebijakan akun, password, atau hak Owner saat mengerjakan fitur Admin/Kasir tanpa permintaan eksplisit.
+- Owner read-only untuk operasi transaksi dan pengelolaan akun umum. Pengecualian yang disetujui adalah penerbitan kode pemulihan Kasir melalui halaman khusus; ini tidak memberi CRUD akun dan tidak mengubah kebijakan role/status/email/password Owner.
 - Admin mengelola master layanan dan akun Kasir, melihat laporan global, serta menjalankan koreksi/pembatalan/reconciliation sesuai kewenangan.
 - Kasir menangani transaksi, pembayaran tunai, status/estimasi/catatan dalam cakupan tugasnya, dan ringkasan/riwayat transaksi pribadi; tidak mendapat laporan keuangan global outlet.
 
@@ -53,7 +53,11 @@ Bedakan secara eksplisit:
 - Password minimal 12 karakter; validasi harus mempertimbangkan batas byte hashing bcrypt (jika digunakan, jangan diam-diam memotong password di atas 72 byte).
 - Simpan password dalam hash Laravel. Jangan log/tampilkan password yang sudah disimpan.
 - Kasir boleh mengganti password sendiri; tidak wajib mengganti saat login pertama.
-- Jika Kasir lupa password, reset dibantu Admin melalui mekanisme yang sudah disepakati/diimplementasikan. Jangan mengandalkan email yang opsional atau belum diverifikasi.
+- Reset mandiri melalui email tidak digunakan; jangan menambah route, Password Broker, notifikasi, atau view reset email. Email opsional tetap boleh dipakai untuk login.
+- Kasir yang lupa password menghubungi Admin. Admin, atau Owner hanya melalui halaman pemulihan khusus, memverifikasi identitas, mengisi alasan, dan menerbitkan kode sekali pakai 15 menit untuk Kasir aktif. Kode di-hash, dibatasi lima percobaan salah, percobaan kelima membatalkan kode, dan penerbitan baru membatalkan kode lama.
+- Audit penerbitan menyimpan aktor, target, waktu, dan alasan; jangan pernah menyimpan kode, hash kode, atau password dalam audit/log.
+- Pemulihan Admin/Owner hanya melalui command `php artisan azharilaundry:reset-kata-sandi` pada terminal server interaktif. Jangan menerima password sebagai argumen; gunakan prompt tersembunyi dan konfirmasi, minimal 12 karakter/maksimal 72 byte bcrypt, dan jangan mengubah role/email/status.
+- Pertahankan migration dan tabel historis `token_reset_kata_sandi`; jangan mengubah schema hanya untuk menonaktifkan flow email.
 - Admin dapat mengubah status akun Kasir dan melakukan reset; penghapusan permanen hanya jika tidak ada relasi/riwayat yang perlu dipertahankan, jika ada nonaktifkan.
 - Kebijakan akun Owner tidak diubah. Jangan menambahkan fitur buat/ubah Owner melalui form Kasir.
 - Jangan menambahkan atau menjalankan kolom `wajib_ganti_kata_sandi` untuk kebijakan yang sudah dibatalkan.
@@ -98,6 +102,7 @@ Bedakan secara eksplisit:
 - Struktur kolom tabel `pengguna` menggunakan nama aktual seperti `nama_pengguna`, `nilai_hash_kata_sandi`, `alamat_surel`, `peran_pengguna`, dan `status_akun_aktif`; selalu periksa model/schema sebelum menyebut field.
 - Build Vite pernah berhasil dan `public/build/manifest.json` tersedia. Jangan menjalankan instalasi/build ulang tanpa kebutuhan.
 - SMTP belum terkonfirmasi siap (`MAIL_MAILER=log` pernah tercatat); email tidak boleh dianggap berfungsi nyata.
+- Email tidak menjadi dependency untuk login username atau pemulihan akun. Tabel token reset historis tetap dipertahankan dan tidak boleh dipakai oleh flow aktif.
 
 ## 5. Larangan dan pengamanan database
 

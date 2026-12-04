@@ -16,10 +16,11 @@ class DashboardController extends Controller
         $pengguna = $request->user();
         $kasir = $pengguna->peran_pengguna === Pengguna::PERAN_KASIR;
         $cakupan = $this->cakupan($pengguna);
-        $hariIni = clone $cakupan;
+        $cakupanRingkasan = $kasir ? $this->cakupanKasirSemua($pengguna) : clone $cakupan;
+        $hariIni = clone $cakupanRingkasan;
         [$awalHari, $awalBesok] = $this->rentangUtc(Carbon::now('Asia/Jakarta')->toDateString());
         $hariIni->where('t.waktu_transaksi', '>=', $awalHari)->where('t.waktu_transaksi', '<', $awalBesok);
-        $bulanIni = clone $cakupan;
+        $bulanIni = clone $cakupanRingkasan;
         $awalBulanLokal = Carbon::now('Asia/Jakarta')->startOfMonth();
         [$awalBulan, $awalBulanBerikutnya] = $this->rentangUtc($awalBulanLokal->toDateString(), $awalBulanLokal->copy()->addMonth()->subDay()->toDateString());
         $bulanIni->where('t.waktu_transaksi', '>=', $awalBulan)->where('t.waktu_transaksi', '<', $awalBulanBerikutnya);
@@ -29,8 +30,8 @@ class DashboardController extends Controller
         $ringkasanHariIni = $this->agregat(clone $hariIni);
         $ringkasanBulanIni = $this->agregat(clone $bulanIni);
         $nominalPembayaran = $this->nominalPembayaran(clone $cakupan);
-        $nominalPembayaranHariIni = $this->nominalPembayaran(clone $cakupan, $awalHari, $awalBesok);
-        $nominalPembayaranBulanIni = $this->nominalPembayaran(clone $cakupan, $awalBulan, $awalBulanBerikutnya);
+        $nominalPembayaranHariIni = $this->nominalPembayaran(clone $cakupanRingkasan, $awalHari, $awalBesok);
+        $nominalPembayaranBulanIni = $this->nominalPembayaran(clone $cakupanRingkasan, $awalBulan, $awalBulanBerikutnya);
 
         $selesai = $kasir ? $this->querySelesai($pengguna)
             ->select('t.kode_transaksi', 't.total_tagihan_rupiah', 't.status_laundry', 't.status_pembayaran', 'selesai.waktu_selesai')
@@ -121,6 +122,7 @@ class DashboardController extends Controller
             ->selectRaw("SUM(CASE WHEN t.status_laundry = 'diproses' THEN 1 ELSE 0 END) as jumlah_diproses")
             ->selectRaw("SUM(CASE WHEN t.status_laundry = 'siap_diambil' THEN 1 ELSE 0 END) as jumlah_siap_diambil")
             ->selectRaw("SUM(CASE WHEN t.status_laundry = 'sudah_diambil' THEN 1 ELSE 0 END) as jumlah_sudah_diambil")
+            ->selectRaw("SUM(CASE WHEN t.status_laundry = 'sudah_diambil' AND t.status_pembayaran = 'lunas' THEN 1 ELSE 0 END) as jumlah_selesai_lunas")
             ->selectRaw("SUM(CASE WHEN t.status_pembayaran = 'belum_dibayar' THEN 1 ELSE 0 END) as jumlah_belum_dibayar")
             ->selectRaw("SUM(CASE WHEN t.status_pembayaran = 'lunas' THEN 1 ELSE 0 END) as jumlah_lunas")
             ->selectRaw('COALESCE(SUM(t.total_tagihan_rupiah), 0) as total_tagihan_rupiah')->first();

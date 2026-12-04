@@ -62,7 +62,7 @@ class TransaksiTest extends TestCase
         Schema::create('transaksi', function ($t): void {
             $t->bigIncrements('nomor_urutan_transaksi');
             $t->string('kode_transaksi', 40)->unique();
-            $t->unsignedBigInteger('nomor_pelanggan')->unique();
+            $t->unsignedBigInteger('nomor_pelanggan')->index('ix_transaksi_nomor_pelanggan');
             $t->unsignedBigInteger('nomor_pengguna_pembuat');
             $t->unsignedBigInteger('nomor_pengguna_kasir_penanggung_jawab')->nullable();
             $t->unsignedBigInteger('nomor_pengguna_pencatat')->nullable();
@@ -134,6 +134,22 @@ class TransaksiTest extends TestCase
         $this->assertSame(1, DB::table('pelanggan')->count());
     }
 
+    public function test_satu_pelanggan_dapat_memiliki_beberapa_transaksi(): void
+    {
+        $this->actingAs($this->buatKasir())->post(route('transaksi.simpan'), $this->payload())->assertRedirect();
+        $transaksi = (array) DB::table('transaksi')->first();
+        unset($transaksi['nomor_urutan_transaksi']);
+        $transaksi['kode_transaksi'] .= '-ulang';
+        $transaksi['kunci_pencegah_pengiriman_transaksi_ganda'] = (string) Str::uuid();
+
+        DB::table('transaksi')->insert($transaksi);
+
+        $this->assertSame(
+            2,
+            DB::table('transaksi')->where('nomor_pelanggan', $transaksi['nomor_pelanggan'])->count(),
+        );
+    }
+
     public function test_counter_tanggal_yang_sudah_ada_dilanjutkan(): void
     {
         DB::table('penghitung_nomor_transaksi')->insert(['tanggal_operasional' => now('Asia/Jakarta')->toDateString(), 'nomor_terakhir_digunakan' => 7]);
@@ -180,6 +196,8 @@ class TransaksiTest extends TestCase
         $response = $this->actingAs($this->buatKasir())->get(route('transaksi.buat'))->assertOk();
         $html = $response->getContent();
 
+        $this->assertStringContainsString('id="nomor_telepon" name="nomor_telepon" type="tel" inputmode="numeric" pattern="[0-9]*"', $html);
+        $this->assertStringContainsString('Nomor telepon hanya boleh berisi angka 0–9.', $html);
         $this->assertSame(1, preg_match('/<option value="1" data-harga="7000" data-satuan="kg" data-durasi="2"\s*>Cuci Reguler<\/option>/', $html));
         $this->assertSame(1, preg_match('/<option value="2" data-harga="35000" data-satuan="pasang" data-durasi="1"\s*>Cuci Sepatu<\/option>/', $html));
         $this->assertStringNotContainsString('dialog-konfirmasi-layanan', $html);
@@ -233,6 +251,45 @@ class TransaksiTest extends TestCase
         $this->post(route('transaksi.simpan'), $payload)->assertSessionHasErrors('rincian');
     }
 
+    public function test_nomor_telepon_menerima_digit_dan_mempertahankan_nol_awal_sebagai_string(): void
+    {
+        $this->actingAs($this->buatKasir());
+        $nomorTeleponValid = ['081234567890', '085712345678'];
+
+        foreach ($nomorTeleponValid as $nomorTelepon) {
+            $payload = $this->payload();
+            $payload['nomor_telepon'] = $nomorTelepon;
+
+            $this->post(route('transaksi.simpan'), $payload)->assertRedirect();
+        }
+
+        $this->assertSame(
+            $nomorTeleponValid,
+            DB::table('pelanggan')->orderBy('nomor_pelanggan')->pluck('nomor_telepon')->all(),
+        );
+        $this->assertSame(
+            $nomorTeleponValid,
+            DB::table('transaksi')->orderBy('nomor_urutan_transaksi')->pluck('nomor_telepon_pelanggan_saat_transaksi')->all(),
+        );
+    }
+
+    public function test_nomor_telepon_dengan_karakter_non_digit_ditolak_server(): void
+    {
+        $this->actingAs($this->buatKasir());
+        foreach (['08123abc', '08123-45678', '+628123456789', '08123 45678', "08123\n"] as $nomorTelepon) {
+            $payload = $this->payload();
+            $payload['nomor_telepon'] = $nomorTelepon;
+
+            $this->post(route('transaksi.simpan'), $payload)
+                ->assertSessionHasErrors([
+                    'nomor_telepon' => 'Nomor telepon hanya boleh berisi angka 0–9.',
+                ]);
+        }
+
+        $this->assertSame(0, DB::table('pelanggan')->count());
+        $this->assertSame(0, DB::table('transaksi')->count());
+    }
+
     public function test_telepon_duplikat_membuat_pelanggan_baru(): void
     {
         $this->actingAs($this->buatKasir());
@@ -257,6 +314,9 @@ class TransaksiTest extends TestCase
     {
         $this->actingAs($this->buatKasir())->post(route('transaksi.simpan'), $this->payload())->assertRedirect();
         $layanan = Layanan::query()->findOrFail(1);
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
         $this->actingAs($this->buatKasir(Pengguna::PERAN_ADMIN))
             ->put(route('layanan.admin.ubah', $layanan), [
                 'nama_layanan' => $layanan->nama_layanan,
@@ -289,6 +349,9 @@ class TransaksiTest extends TestCase
         $payload = $this->payload();
         $payload['rincian'][0]['nomor_layanan'] = 999;
         $this->actingAs($this->buatKasir())->post(route('transaksi.simpan'), $payload)->assertSessionHasErrors('rincian');
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
         $this->actingAs($this->buatKasir(Pengguna::PERAN_OWNER))->post(route('transaksi.simpan'), $this->payload())->assertForbidden();
     }
 

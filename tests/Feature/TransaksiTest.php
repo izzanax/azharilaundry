@@ -196,6 +196,8 @@ class TransaksiTest extends TestCase
         $response = $this->actingAs($this->buatKasir())->get(route('transaksi.buat'))->assertOk();
         $html = $response->getContent();
 
+        $this->assertStringContainsString('id="nomor_telepon" name="nomor_telepon" type="tel" inputmode="numeric" pattern="[0-9]*"', $html);
+        $this->assertStringContainsString('Nomor telepon hanya boleh berisi angka 0–9.', $html);
         $this->assertSame(1, preg_match('/<option value="1" data-harga="7000" data-satuan="kg" data-durasi="2"\s*>Cuci Reguler<\/option>/', $html));
         $this->assertSame(1, preg_match('/<option value="2" data-harga="35000" data-satuan="pasang" data-durasi="1"\s*>Cuci Sepatu<\/option>/', $html));
         $this->assertStringNotContainsString('dialog-konfirmasi-layanan', $html);
@@ -247,6 +249,45 @@ class TransaksiTest extends TestCase
         $payload = $this->payload();
         $payload['rincian'] = [];
         $this->post(route('transaksi.simpan'), $payload)->assertSessionHasErrors('rincian');
+    }
+
+    public function test_nomor_telepon_menerima_digit_dan_mempertahankan_nol_awal_sebagai_string(): void
+    {
+        $this->actingAs($this->buatKasir());
+        $nomorTeleponValid = ['081234567890', '085712345678'];
+
+        foreach ($nomorTeleponValid as $nomorTelepon) {
+            $payload = $this->payload();
+            $payload['nomor_telepon'] = $nomorTelepon;
+
+            $this->post(route('transaksi.simpan'), $payload)->assertRedirect();
+        }
+
+        $this->assertSame(
+            $nomorTeleponValid,
+            DB::table('pelanggan')->orderBy('nomor_pelanggan')->pluck('nomor_telepon')->all(),
+        );
+        $this->assertSame(
+            $nomorTeleponValid,
+            DB::table('transaksi')->orderBy('nomor_urutan_transaksi')->pluck('nomor_telepon_pelanggan_saat_transaksi')->all(),
+        );
+    }
+
+    public function test_nomor_telepon_dengan_karakter_non_digit_ditolak_server(): void
+    {
+        $this->actingAs($this->buatKasir());
+        foreach (['08123abc', '08123-45678', '+628123456789', '08123 45678', "08123\n"] as $nomorTelepon) {
+            $payload = $this->payload();
+            $payload['nomor_telepon'] = $nomorTelepon;
+
+            $this->post(route('transaksi.simpan'), $payload)
+                ->assertSessionHasErrors([
+                    'nomor_telepon' => 'Nomor telepon hanya boleh berisi angka 0–9.',
+                ]);
+        }
+
+        $this->assertSame(0, DB::table('pelanggan')->count());
+        $this->assertSame(0, DB::table('transaksi')->count());
     }
 
     public function test_telepon_duplikat_membuat_pelanggan_baru(): void

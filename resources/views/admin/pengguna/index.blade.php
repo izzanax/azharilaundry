@@ -9,7 +9,7 @@
     @if(session('kode_pemulihan_sekali'))
         <section class="panel alert-warning" aria-labelledby="kode-pemulihan-title">
             <h2 id="kode-pemulihan-title">Kode pemulihan hanya ditampilkan sekali</h2>
-            <p>Sampaikan kode ini secara aman kepada Kasir. Kode berlaku selama 15 menit; Admin tidak dapat melihat kata sandi baru yang dibuat Kasir.</p>
+            <p>Sampaikan kode ini secara aman kepada Kasir. Kode berlaku selama 15 menit; penerbit tidak dapat melihat kata sandi baru yang dibuat Kasir.</p>
             <div class="temporary-password-value"><code>{{ session('kode_pemulihan_sekali') }}</code></div>
         </section>
     @endif
@@ -29,7 +29,7 @@
     </section>
 
     <section class="panel">
-        <div class="panel-heading"><div><h2>Daftar akun Kasir</h2><p>Pemulihan kata sandi Kasir dilakukan melalui kode sekali pakai yang diterbitkan Admin.</p></div></div>
+        <div class="panel-heading"><div><h2>Daftar akun Kasir</h2><p>Pemulihan kata sandi Kasir dilakukan melalui kode sekali pakai yang diterbitkan Admin atau Owner yang berwenang.</p></div></div>
         @if($pengguna->isEmpty())
             <div class="empty-state">Belum ada akun Kasir untuk ditampilkan.</div>
         @else

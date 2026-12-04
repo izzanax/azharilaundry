@@ -52,7 +52,7 @@ Isi di service aplikasi, bukan di repository. Jangan pernah mengirim nilai rahas
 | `MAIL_MAILER` | `log` |
 | `RAILPACK_SKIP_MIGRATIONS` | `true` |
 
-`APP_TIMEZONE` tidak perlu ditambahkan: `config/app.php` menetapkan UTC dan kode operasional mengonversi waktu bisnis secara eksplisit ke Asia/Jakarta. `FILESYSTEM_DISK` juga tidak perlu diubah untuk alur demo yang ada. `SESSION_DRIVER=file` dan `CACHE_STORE=file` cocok untuk satu replica; restart dapat menghapus session/cache. `MAIL_MAILER=log` tidak mengirim email reset ke pengguna. Jangan mengaktifkan replica tambahan sebelum session bersama dikonfigurasi.
+`APP_TIMEZONE` tidak perlu ditambahkan: `config/app.php` menetapkan UTC dan kode operasional mengonversi waktu bisnis secara eksplisit ke Asia/Jakarta. `FILESYSTEM_DISK` juga tidak perlu diubah untuk alur demo yang ada. `SESSION_DRIVER=file` dan `CACHE_STORE=file` cocok untuk satu replica; restart dapat menghapus session/cache. Pemulihan password tidak memakai email; `MAIL_MAILER=log` bukan bagian dari autentikasi. Jangan mengaktifkan replica tambahan sebelum session bersama dikonfigurasi.
 
 Railway menyediakan `MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, dan `MYSQLPASSWORD` pada service database. Reference `${{MySQL.*}}` memakai private address; jangan memakai `MYSQL_PUBLIC_URL` untuk koneksi aplikasi.
 
@@ -102,6 +102,13 @@ Readiness memverifikasi konektivitas dan status migration/baseline dengan query 
 3. Masukkan nama, username, email bila ada, dan password melalui prompt tersembunyi. Password minimal 12 karakter, dibatasi 72 byte untuk bcrypt, dan di-hash. Command idempotent untuk username dan role yang sama; jika akun itu sudah ada, tidak membuat duplikat. Jangan masukkan password sebagai argumen, variable build, atau command non-interaktif.
 4. Setelah akun Admin dibuat, login dan buat akun Kasir melalui UI. Gunakan hanya data sintetis yang tidak merujuk orang nyata.
 5. Jangan jalankan `DatabaseSeeder`; ia membuat Laravel `users` Test User, bukan akun Azharilaundry. Jangan jalankan `db:seed`.
+
+### Pemulihan akun
+
+- Kasir yang lupa password menghubungi Admin. Admin memverifikasi identitas, mengisi alasan wajib, lalu menerbitkan kode sekali pakai melalui pengelolaan akun Kasir. Owner dapat melakukan tindakan yang sama hanya pada halaman khusus pemulihan Kasir; Owner tidak mendapat akses umum untuk mengelola akun.
+- Kode berlaku 15 menit, hanya untuk Kasir aktif, tersimpan sebagai hash, memiliki maksimal lima percobaan salah, dan kode baru membatalkan kode sebelumnya. Berikan kode langsung melalui komunikasi pribadi; kode hanya ditampilkan sekali.
+- Untuk pemulihan Admin/Owner, gunakan Railway SSH pada service aplikasi lalu jalankan `php artisan azharilaundry:reset-kata-sandi`. Command meminta username dan password melalui prompt tersembunyi dengan konfirmasi; password tidak boleh menjadi argumen command, Railway variable, atau log. Command menolak akun Kasir dan tidak mengubah role, email, maupun status akun.
+- Email tidak dipakai untuk reset password. Migration historis serta tabel `token_reset_kata_sandi` sengaja tetap dipertahankan; jangan menghapusnya secara manual atau menjalankan migration penghapusan.
 
 ## 7. Verifikasi koneksi dan log
 

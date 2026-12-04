@@ -34,7 +34,7 @@
         </section>
         <section aria-labelledby="ringkasan-selesai" class="panel">
             <div class="panel-heading"><div><h2 id="ringkasan-selesai">Ringkasan transaksi selesai</h2><p>Selesai berarti sudah diambil dan Lunas; waktu mengikuti perubahan ke status sudah diambil.</p></div></div>
-            <div class="stats-grid">
+            <div class="stats-grid four">
                 <article class="stat-card"><div class="stat-top">Selesai minggu ini</div><div class="stat-value">{{ (int) $selesaiMingguIni->jumlah_transaksi }}</div><div class="stat-foot">Transaksi</div></article>
                 <article class="stat-card"><div class="stat-top">Selesai bulan ini</div><div class="stat-value">{{ (int) $selesaiBulanIni->jumlah_transaksi }}</div><div class="stat-foot">Transaksi</div></article>
                 <article class="stat-card"><div class="stat-top">Transaksi lunas</div><div class="stat-value">{{ (int) $ringkasanKasir->jumlah_lunas }}</div><div class="stat-foot">Seluruh riwayat dalam cakupan</div></article>

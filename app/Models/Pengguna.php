@@ -2,14 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Auth\Passwords\CanResetPassword as CanResetPasswordTrait;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
 
 class Pengguna extends Authenticatable
 {
-    use CanResetPasswordTrait, HasFactory, Notifiable;
+    use HasFactory;
 
     public const PERAN_KASIR = 'kasir';
 
@@ -67,16 +65,6 @@ class Pengguna extends Authenticatable
     public function getRememberTokenName(): string
     {
         return 'token_pengingat_sesi';
-    }
-
-    public function getEmailForPasswordReset(): string
-    {
-        return (string) $this->alamat_surel;
-    }
-
-    public function routeNotificationForMail($notification = null): ?string
-    {
-        return $this->alamat_surel;
     }
 
     public function punyaPeran(string ...$peran): bool

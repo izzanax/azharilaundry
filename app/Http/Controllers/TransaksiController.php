@@ -31,11 +31,13 @@ class TransaksiController extends Controller
         $data = $request->validate([
             'kunci_pencegah_pengiriman_transaksi_ganda' => ['required', 'uuid'],
             'nama_pelanggan' => ['required', 'string', 'max:150'],
-            'nomor_telepon' => ['required', 'string', 'max:30'],
+            'nomor_telepon' => ['required', 'string', 'max:30', 'regex:/\A[0-9]+\z/'],
             'alamat_lengkap' => ['required', 'string'],
             'rincian' => ['required', 'array', 'min:1'],
             'rincian.*.nomor_layanan' => ['required', 'integer', 'min:1'],
             'rincian.*.jumlah_layanan' => ['required', 'integer', 'min:1', 'max:4294967295'],
+        ], [
+            'nomor_telepon.regex' => 'Nomor telepon hanya boleh berisi angka 0–9.',
         ]);
 
         $pengguna = $request->user();

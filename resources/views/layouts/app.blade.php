@@ -39,6 +39,11 @@
                         <span class="nav-icon"><x-ui.icon name="users" /></span><span>Akun Kasir</span>
                     </a>
                 @endif
+                @if($penggunaAktif->peran_pengguna === \App\Models\Pengguna::PERAN_OWNER)
+                    <a href="{{ route('owner.pemulihan-kasir.index') }}" @class(['nav-item', 'active' => request()->routeIs('owner.pemulihan-kasir.*')]) @if(request()->routeIs('owner.pemulihan-kasir.*')) aria-current="page" @endif>
+                        <span class="nav-icon"><x-ui.icon name="users" /></span><span>Pemulihan akun Kasir</span>
+                    </a>
+                @endif
                 @if(in_array($penggunaAktif->peran_pengguna, [\App\Models\Pengguna::PERAN_ADMIN, \App\Models\Pengguna::PERAN_OWNER], true))
                     <a href="{{ route('laporan.index') }}" @class(['nav-item', 'active' => request()->routeIs('laporan.*')]) @if(request()->routeIs('laporan.*')) aria-current="page" @endif>
                         <span class="nav-icon"><x-ui.icon name="report" /></span><span>Laporan</span>

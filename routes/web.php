@@ -16,12 +16,10 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function (): void {
     Route::get('/masuk', [MasukController::class, 'tampilkan'])->name('masuk');
     Route::post('/masuk', [MasukController::class, 'proses'])->name('masuk.proses');
-    Route::get('/lupa-kata-sandi', [PemulihanKataSandiController::class, 'formulirPermintaan'])->name('kata-sandi.minta');
-    Route::post('/lupa-kata-sandi', [PemulihanKataSandiController::class, 'kirimTautan'])->name('kata-sandi.kirim');
-    Route::get('/reset-kata-sandi/{token}', [PemulihanKataSandiController::class, 'formulirReset'])->name('kata-sandi.form');
-    Route::post('/reset-kata-sandi', [PemulihanKataSandiController::class, 'reset'])->name('kata-sandi.reset');
     Route::get('/reset-kasir', [PemulihanKataSandiController::class, 'formulirKasir'])->name('kasir.reset.form');
-    Route::post('/reset-kasir', [PemulihanKataSandiController::class, 'resetKasir'])->name('kasir.reset');
+    Route::post('/reset-kasir', [PemulihanKataSandiController::class, 'resetKasir'])
+        ->middleware('throttle:5,1')
+        ->name('kasir.reset');
 });
 
 Route::middleware(['auth', 'akun.aktif'])->group(function (): void {
@@ -77,6 +75,14 @@ Route::middleware(['auth', 'akun.aktif'])->group(function (): void {
         Route::put('/{pengguna}', [AdminPenggunaController::class, 'simpan'])->name('ubah');
         Route::patch('/{pengguna}/status', [AdminPenggunaController::class, 'ubahStatus'])->name('status');
         Route::delete('/{pengguna}', [AdminPenggunaController::class, 'hapus'])->name('hapus');
-        Route::post('/{pengguna}/kode-pemulihan', [AdminPenggunaController::class, 'terbitkanKode'])->name('kode');
+        Route::post('/{pengguna}/kode-pemulihan', [AdminPenggunaController::class, 'terbitkanKode'])
+            ->middleware('throttle:5,1')
+            ->name('kode');
+    });
+    Route::prefix('/owner/pemulihan-kasir')->name('owner.pemulihan-kasir.')->middleware('peran:owner')->group(function (): void {
+        Route::get('/', [AdminPenggunaController::class, 'indeksPemulihanKasir'])->name('index');
+        Route::post('/{pengguna}/kode', [AdminPenggunaController::class, 'terbitkanKode'])
+            ->middleware('throttle:5,1')
+            ->name('kode');
     });
 });

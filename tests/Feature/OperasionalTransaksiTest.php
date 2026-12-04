@@ -150,6 +150,31 @@ class OperasionalTransaksiTest extends TestCase
         $this->get(route('transaksi.selesai', $transaksi))->assertForbidden();
     }
 
+    public function test_tombol_aksi_biru_detail_kasir_memiliki_class_terarah_tanpa_mengubah_tombol_lain(): void
+    {
+        $kasir = $this->pengguna('kasir');
+        $transaksi = $this->transaksi($kasir, 'siap_diambil', 'belum_dibayar');
+
+        $response = $this->actingAs($kasir)
+            ->get(route('transaksi.detail', $transaksi->kode_transaksi))
+            ->assertOk()
+            ->assertSee('Catat pembayaran tunai')
+            ->assertSee('Pratinjau nota')
+            ->assertSee('Riwayat nota')
+            ->assertSee('Simpan status');
+
+        $html = $response->getContent();
+        $this->assertSame(2, substr_count($html, 'class="transaksi-detail-primary-action'));
+        $this->assertStringContainsString(
+            '<button class="rounded bg-blue-700 px-4 py-2 font-semibold text-white" type="submit">Simpan status</button>',
+            $html,
+        );
+        $this->assertStringContainsString(
+            'class="rounded-lg border border-blue-700 px-4 py-2.5 font-semibold text-blue-800"',
+            $html,
+        );
+    }
+
     public function test_perubahan_status_mengabaikan_kolom_sensitive_yang_dimanipulasi(): void
     {
         $kasir = $this->pengguna('kasir');

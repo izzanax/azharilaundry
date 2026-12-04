@@ -1,5 +1,50 @@
 const kunciTransaksiMenunggu = 'azharilaundry.transaksi-menunggu-konfirmasi-berhasil';
 
+export function isAsciiDigitString(value) {
+    return typeof value === 'string' && Array.from(value).every((character) => character >= '0' && character <= '9');
+}
+
+export function initializeNumericPhoneInput(input, errorElement) {
+    if (!input) return;
+
+    const message = 'Nomor telepon hanya boleh berisi angka 0–9.';
+    const setInvalid = () => {
+        input.setCustomValidity(message);
+        if (errorElement) errorElement.hidden = false;
+    };
+    const clearInvalid = () => {
+        input.setCustomValidity('');
+        if (errorElement) errorElement.hidden = true;
+    };
+    const validateValue = () => {
+        if (isAsciiDigitString(input.value)) clearInvalid();
+        else setInvalid();
+    };
+    const rejectInvalidInsertion = (event, value) => {
+        if (!isAsciiDigitString(value)) {
+            event.preventDefault();
+            setInvalid();
+            return;
+        }
+
+        clearInvalid();
+    };
+
+    input.addEventListener('beforeinput', (event) => {
+        if (event.inputType?.startsWith('insert') && typeof event.data === 'string') {
+            rejectInvalidInsertion(event, event.data);
+        }
+    });
+    input.addEventListener('paste', (event) => {
+        rejectInvalidInsertion(event, event.clipboardData?.getData('text') ?? '');
+    });
+    input.addEventListener('drop', (event) => {
+        rejectInvalidInsertion(event, event.dataTransfer?.getData('text') ?? '');
+    });
+    input.addEventListener('input', validateValue);
+    input.addEventListener('change', validateValue);
+}
+
 export function showTransactionSuccessNotice(documentRef, pathname, storage) {
     const transaksiMenunggu = storage.getItem(kunciTransaksiMenunggu);
     if (!transaksiMenunggu) return;
@@ -25,6 +70,10 @@ export function initializeTransactionForm(documentRef) {
     const tombolSimpan = documentRef.querySelector('#simpan-transaksi');
     const tombolSetujui = documentRef.querySelector('#setujui-simpan-transaksi');
     const pesan = documentRef.querySelector('#pesan-transaksi');
+    initializeNumericPhoneInput(
+        form.querySelector('#nomor_telepon'),
+        form.querySelector('#pesan-nomor-telepon'),
+    );
     const templatBaris = daftar.querySelector('[data-baris]').cloneNode(true);
     const format = (nilai) => `Rp${new Intl.NumberFormat('id-ID').format(nilai)}`;
     let urutan = daftar.querySelectorAll('[data-baris]').length;

@@ -3,10 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Pengguna;
-use Illuminate\Auth\Notifications\ResetPassword as ResetPasswordNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -32,11 +30,6 @@ class AutentikasiTest extends TestCase
             $tabel->dateTime('dibuat_pada')->useCurrent();
             $tabel->dateTime('diperbarui_pada')->nullable();
         });
-        Schema::create('token_reset_kata_sandi', function ($tabel): void {
-            $tabel->string('email', 100)->primary();
-            $tabel->string('token', 100);
-            $tabel->dateTime('created_at')->nullable();
-        });
         Schema::create('bantuan_penggantian_kata_sandi_kasir', function ($tabel): void {
             $tabel->bigIncrements('nomor_bantuan_penggantian_kata_sandi');
             $tabel->unsignedBigInteger('nomor_pengguna_kasir');
@@ -49,7 +42,18 @@ class AutentikasiTest extends TestCase
             $tabel->dateTime('dibuat_pada')->useCurrent();
             $tabel->dateTime('diperbarui_pada')->nullable();
         });
-        Notification::fake();
+        Schema::create('catatan_aktivitas_pengguna', function ($tabel): void {
+            $tabel->bigIncrements('nomor_catatan_aktivitas');
+            $tabel->unsignedBigInteger('nomor_pengguna_pelaku')->nullable();
+            $tabel->string('nama_tindakan', 100);
+            $tabel->string('jenis_data_sasaran', 100);
+            $tabel->unsignedBigInteger('nomor_data_sasaran')->nullable();
+            $tabel->json('data_sebelumnya')->nullable();
+            $tabel->json('data_sesudahnya')->nullable();
+            $tabel->text('alasan_tindakan')->nullable();
+            $tabel->string('nomor_permintaan', 100)->nullable();
+            $tabel->dateTime('waktu_aktivitas');
+        });
         Route::middleware(['web', 'auth', 'peran:kasir,admin,owner'])->get('/uji-peran', fn () => 'OK');
         Route::middleware(['web', 'auth', 'peran:admin'])->get('/uji-admin', fn () => 'OK');
     }
@@ -127,51 +131,16 @@ class AutentikasiTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_reset_email_mengirim_notifikasi_tanpa_smtp(): void
+    public function test_route_dan_link_reset_email_tidak_tersedia(): void
     {
-        $pengguna = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_ADMIN]);
-        $this->post(route('kata-sandi.kirim'), ['alamat_surel' => $pengguna->alamat_surel])->assertSessionHas('status');
-        Notification::assertSentTo($pengguna, ResetPasswordNotification::class);
-    }
+        $this->get(route('masuk'))->assertOk()
+            ->assertDontSee('Lupa kata sandi?')
+            ->assertSee('Pemulihan akun Kasir');
 
-    public function test_reset_email_menggunakan_token_satu_kali_dan_memperbarui_hash(): void
-    {
-        $pengguna = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_ADMIN]);
-        $token = app('auth.password')->broker('pengguna')->createToken($pengguna);
-        $this->post(route('kata-sandi.reset'), [
-            'alamat_surel' => $pengguna->alamat_surel,
-            'token' => $token,
-            'kata_sandi' => 'kata-sandi-baru-123',
-            'kata_sandi_confirmation' => 'kata-sandi-baru-123',
-        ])->assertRedirect(route('masuk'));
-        $this->assertTrue(Hash::check('kata-sandi-baru-123', $pengguna->fresh()->nilai_hash_kata_sandi));
-        $this->assertDatabaseMissing('token_reset_kata_sandi', ['email' => $pengguna->alamat_surel]);
-    }
-
-    public function test_reset_email_tidak_dapat_digunakan_untuk_pemulihan_kasir(): void
-    {
-        $kasir = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_KASIR]);
-        $token = app('auth.password')->broker('pengguna')->createToken($kasir);
-        $this->post(route('kata-sandi.reset'), [
-            'alamat_surel' => $kasir->alamat_surel,
-            'token' => $token,
-            'kata_sandi' => 'kata-sandi-baru-123',
-            'kata_sandi_confirmation' => 'kata-sandi-baru-123',
-        ])->assertSessionHasErrors('alamat_surel');
-        $this->assertTrue(Hash::check('kata-sandi-rahasia-123', $kasir->fresh()->nilai_hash_kata_sandi));
-    }
-
-    public function test_reset_email_ditolak_setelah_30_menit(): void
-    {
-        $pengguna = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_ADMIN]);
-        $token = app('auth.password')->broker('pengguna')->createToken($pengguna);
-        $this->travel(31)->minutes();
-        $this->post(route('kata-sandi.reset'), [
-            'alamat_surel' => $pengguna->alamat_surel,
-            'token' => $token,
-            'kata_sandi' => 'kata-sandi-baru-123',
-            'kata_sandi_confirmation' => 'kata-sandi-baru-123',
-        ])->assertSessionHasErrors('alamat_surel');
+        $this->get('/lupa-kata-sandi')->assertNotFound();
+        $this->post('/lupa-kata-sandi')->assertNotFound();
+        $this->get('/reset-kata-sandi/token-uji')->assertNotFound();
+        $this->post('/reset-kata-sandi')->assertNotFound();
     }
 
     public function test_kode_pemulihan_kasir_hanya_berlaku_satu_kali(): void
@@ -191,20 +160,47 @@ class AutentikasiTest extends TestCase
         $this->post(route('kasir.reset'), $payload)->assertSessionHasErrors('kode');
     }
 
-    public function test_admin_dapat_menerbitkan_kode_pemulihan_kasir_dengan_email(): void
+    public function test_admin_dapat_menerbitkan_kode_pemulihan_dengan_audit_tanpa_secret(): void
     {
         $admin = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_ADMIN]);
         $kasir = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_KASIR]);
         $this->actingAs($admin)->get(route('admin.pengguna.show', $kasir))->assertOk()->assertDontSee($kasir->nilai_hash_kata_sandi);
-        $this->post(route('admin.pengguna.kode', $kasir), ['alasan' => 'Verifikasi langsung'])
+        $alasan = 'Verifikasi identitas secara langsung';
+        $this->post(route('admin.pengguna.kode', $kasir), ['alasan' => $alasan])
             ->assertRedirect()->assertSessionHas('kode_pemulihan_sekali');
+        $kode = session('kode_pemulihan_sekali');
         $this->get(route('admin.pengguna.index'))->assertOk()
             ->assertSee('Kode pemulihan hanya ditampilkan sekali')
             ->assertDontSee($kasir->nilai_hash_kata_sandi);
 
-        auth()->logout();
-        $this->post(route('kata-sandi.kirim'), ['alamat_surel' => $kasir->alamat_surel])->assertSessionHas('status');
-        Notification::assertNothingSent();
+        $catatan = DB::table('catatan_aktivitas_pengguna')->first();
+        $hashKode = DB::table('bantuan_penggantian_kata_sandi_kasir')->value('nilai_hash_kode_penggantian');
+        $this->assertSame($admin->getKey(), (int) $catatan->nomor_pengguna_pelaku);
+        $this->assertSame($kasir->getKey(), (int) $catatan->nomor_data_sasaran);
+        $this->assertSame('kode_pemulihan_kasir_diterbitkan', $catatan->nama_tindakan);
+        $this->assertSame('pengguna', $catatan->jenis_data_sasaran);
+        $this->assertSame($alasan, $catatan->alasan_tindakan);
+        $this->assertNotEmpty($catatan->waktu_aktivitas);
+        $this->assertNotSame($kode, $hashKode);
+        $this->assertStringNotContainsString($kode, json_encode($catatan));
+        $this->assertStringNotContainsString($hashKode, json_encode($catatan));
+        $this->assertStringNotContainsString('kata-sandi-baru-123', json_encode($catatan));
+    }
+
+    public function test_admin_tidak_dapat_menerbitkan_kode_untuk_kasir_nonaktif(): void
+    {
+        $admin = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_ADMIN]);
+        $kasirNonaktif = $this->buatPengguna([
+            'peran_pengguna' => Pengguna::PERAN_KASIR,
+            'status_akun_aktif' => false,
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.pengguna.kode', $kasirNonaktif), ['alasan' => 'Verifikasi identitas'])
+            ->assertNotFound();
+
+        $this->assertDatabaseCount('bantuan_penggantian_kata_sandi_kasir', 0);
+        $this->assertDatabaseCount('catatan_aktivitas_pengguna', 0);
     }
 
     public function test_kode_kasir_kedaluwarsa_setelah_15_menit(): void
@@ -219,6 +215,75 @@ class AutentikasiTest extends TestCase
             'nama_pengguna' => $kasir->nama_pengguna, 'kode' => $kode,
             'kata_sandi' => 'kata-sandi-baru-123', 'kata_sandi_confirmation' => 'kata-sandi-baru-123',
         ])->assertSessionHasErrors('kode');
+    }
+
+    public function test_kode_lama_dibatalkan_setelah_admin_menerbitkan_kode_baru(): void
+    {
+        $admin = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_ADMIN]);
+        $kasir = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_KASIR]);
+        $this->actingAs($admin)->post(route('admin.pengguna.kode', $kasir), ['alasan' => 'Verifikasi pertama']);
+        $kodeLama = session('kode_pemulihan_sekali');
+        $hashKodeLama = DB::table('bantuan_penggantian_kata_sandi_kasir')->value('nilai_hash_kode_penggantian');
+        $this->post(route('admin.pengguna.kode', $kasir), ['alasan' => 'Verifikasi ulang']);
+        $kodeBaru = session('kode_pemulihan_sekali');
+
+        $this->assertNotSame($kodeLama, $kodeBaru);
+        $this->assertNotNull(DB::table('bantuan_penggantian_kata_sandi_kasir')
+            ->where('nilai_hash_kode_penggantian', $hashKodeLama)
+            ->value('dibatalkan_pada'));
+        $this->assertSame(1, DB::table('bantuan_penggantian_kata_sandi_kasir')
+            ->whereNotNull('dibatalkan_pada')->count());
+
+        auth()->logout();
+        $payload = [
+            'nama_pengguna' => $kasir->nama_pengguna,
+            'kata_sandi' => 'kata-sandi-baru-123',
+            'kata_sandi_confirmation' => 'kata-sandi-baru-123',
+        ];
+        $this->post(route('kasir.reset'), $payload + ['kode' => $kodeLama])->assertSessionHasErrors('kode');
+        $this->post(route('kasir.reset'), $payload + ['kode' => $kodeBaru])->assertRedirect(route('masuk'));
+        $this->assertTrue(Hash::check('kata-sandi-baru-123', $kasir->fresh()->nilai_hash_kata_sandi));
+    }
+
+    public function test_percobaan_kode_salah_kelima_membatalkan_kode_dan_rate_limit_membatasi_request(): void
+    {
+        $admin = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_ADMIN]);
+        $kasir = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_KASIR]);
+        $this->actingAs($admin)->post(route('admin.pengguna.kode', $kasir), ['alasan' => 'Verifikasi identitas']);
+        auth()->logout();
+
+        $payload = [
+            'nama_pengguna' => $kasir->nama_pengguna,
+            'kode' => str_repeat('x', 64),
+            'kata_sandi' => 'kata-sandi-baru-123',
+            'kata_sandi_confirmation' => 'kata-sandi-baru-123',
+        ];
+        for ($percobaan = 1; $percobaan <= 5; $percobaan++) {
+            $this->post(route('kasir.reset'), $payload)->assertSessionHasErrors('kode');
+        }
+
+        $bantuan = DB::table('bantuan_penggantian_kata_sandi_kasir')->first();
+        $this->assertSame(5, (int) $bantuan->jumlah_percobaan_gagal);
+        $this->assertNotNull($bantuan->dibatalkan_pada);
+        $this->assertFalse(Hash::check('kata-sandi-baru-123', $kasir->fresh()->nilai_hash_kata_sandi));
+        $this->post(route('kasir.reset'), $payload)->assertStatus(429);
+        $this->assertSame(5, (int) DB::table('bantuan_penggantian_kata_sandi_kasir')->value('jumlah_percobaan_gagal'));
+    }
+
+    public function test_owner_dapat_menerbitkan_kode_dari_halaman_terbatas_tanpa_hak_manajemen_akun(): void
+    {
+        $owner = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_OWNER]);
+        $kasir = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_KASIR]);
+
+        $this->actingAs($owner)->get(route('owner.pemulihan-kasir.index'))
+            ->assertOk()->assertSee($kasir->nama_pengguna)->assertDontSee('name="password"', false);
+        $this->post(route('owner.pemulihan-kasir.kode', $kasir), ['alasan' => 'Verifikasi oleh Owner'])
+            ->assertRedirect()->assertSessionHas('kode_pemulihan_sekali');
+
+        $catatan = DB::table('catatan_aktivitas_pengguna')->first();
+        $this->assertSame($owner->getKey(), (int) $catatan->nomor_pengguna_pelaku);
+        $this->assertSame($kasir->getKey(), (int) $catatan->nomor_data_sasaran);
+        $this->get(route('admin.pengguna.index'))->assertForbidden();
     }
 
     public function test_admin_tidak_dapat_membuat_atau_mengubah_owner_dari_ui(): void
@@ -503,6 +568,78 @@ class AutentikasiTest extends TestCase
             ->assertExitCode(0);
 
         $this->assertDatabaseCount('pengguna', 1);
+    }
+
+    public function test_command_reset_hanya_memulihkan_admin_atau_owner_dan_mempertahankan_status(): void
+    {
+        foreach ([Pengguna::PERAN_ADMIN, Pengguna::PERAN_OWNER] as $peran) {
+            $akun = $this->buatPengguna([
+                'nama_pengguna' => 'akun-'.$peran,
+                'peran_pengguna' => $peran,
+                'status_akun_aktif' => false,
+                'alamat_surel' => $peran.'@laundry.test',
+            ]);
+            $passwordBaru = 'password-pemulihan-'.$peran;
+
+            $this->artisan('azharilaundry:reset-kata-sandi')
+                ->expectsQuestion('Nama pengguna Admin atau Owner', $akun->nama_pengguna)
+                ->expectsQuestion('Kata sandi baru (minimal 12 karakter)', $passwordBaru)
+                ->expectsQuestion('Ulangi kata sandi baru', $passwordBaru)
+                ->expectsOutputToContain('Akun tetap nonaktif')
+                ->expectsOutputToContain('Kata sandi akun berhasil diperbarui.')
+                ->doesntExpectOutputToContain($passwordBaru)
+                ->assertExitCode(0);
+
+            $akunSegar = $akun->fresh();
+            $this->assertTrue(Hash::check($passwordBaru, $akunSegar->nilai_hash_kata_sandi));
+            $this->assertSame($peran, $akunSegar->peran_pengguna);
+            $this->assertSame($akun->alamat_surel, $akunSegar->alamat_surel);
+            $this->assertFalse($akunSegar->status_akun_aktif);
+        }
+    }
+
+    public function test_command_reset_menolak_kasir_dan_mode_non_interaktif(): void
+    {
+        $kasir = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_KASIR]);
+        $this->artisan('azharilaundry:reset-kata-sandi')
+            ->expectsQuestion('Nama pengguna Admin atau Owner', $kasir->nama_pengguna)
+            ->expectsOutputToContain('hanya dapat memulihkan akun Admin atau Owner')
+            ->assertExitCode(1);
+        $this->assertTrue(Hash::check('kata-sandi-rahasia-123', $kasir->fresh()->nilai_hash_kata_sandi));
+
+        $this->artisan('azharilaundry:reset-kata-sandi', ['--no-interaction' => true])
+            ->expectsOutputToContain('terminal interaktif')
+            ->assertExitCode(1);
+    }
+
+    public function test_command_reset_memvalidasi_minimum_konfirmasi_dan_batas_72_byte(): void
+    {
+        $admin = $this->buatPengguna(['peran_pengguna' => Pengguna::PERAN_ADMIN]);
+        $hashSemula = $admin->nilai_hash_kata_sandi;
+
+        $this->artisan('azharilaundry:reset-kata-sandi')
+            ->expectsQuestion('Nama pengguna Admin atau Owner', $admin->nama_pengguna)
+            ->expectsQuestion('Kata sandi baru (minimal 12 karakter)', '12345678901')
+            ->expectsQuestion('Ulangi kata sandi baru', '12345678901')
+            ->expectsOutputToContain('minimal 12 karakter')
+            ->assertExitCode(1);
+
+        $passwordTerlaluPanjang = str_repeat('a', 73);
+        $this->artisan('azharilaundry:reset-kata-sandi')
+            ->expectsQuestion('Nama pengguna Admin atau Owner', $admin->nama_pengguna)
+            ->expectsQuestion('Kata sandi baru (minimal 12 karakter)', $passwordTerlaluPanjang)
+            ->expectsQuestion('Ulangi kata sandi baru', $passwordTerlaluPanjang)
+            ->expectsOutputToContain('72 byte untuk Bcrypt')
+            ->assertExitCode(1);
+
+        $this->artisan('azharilaundry:reset-kata-sandi')
+            ->expectsQuestion('Nama pengguna Admin atau Owner', $admin->nama_pengguna)
+            ->expectsQuestion('Kata sandi baru (minimal 12 karakter)', 'password-baru-aman')
+            ->expectsQuestion('Ulangi kata sandi baru', 'password-berbeda-aman')
+            ->expectsOutputToContain('Konfirmasi kata sandi tidak cocok')
+            ->assertExitCode(1);
+
+        $this->assertSame($hashSemula, $admin->fresh()->nilai_hash_kata_sandi);
     }
 
     private function buatPengguna(array $atribut = []): Pengguna

@@ -14,7 +14,7 @@
                     <div class="form-section-title"><span class="step-number">01</span><div><h2>Informasi pelanggan</h2><p>Data pelanggan diikat ke transaksi ini.</p></div></div>
                     <div class="form-grid">
                         <div class="form-field"><label for="nama_pelanggan">Nama pelanggan</label><input id="nama_pelanggan" name="nama_pelanggan" value="{{ old('nama_pelanggan') }}" maxlength="150" required></div>
-                        <div class="form-field"><label for="nomor_telepon">Nomor telepon</label><input id="nomor_telepon" name="nomor_telepon" value="{{ old('nomor_telepon') }}" maxlength="30" autocomplete="tel" required></div>
+                        <div class="form-field"><label for="nomor_telepon">Nomor telepon</label><input id="nomor_telepon" name="nomor_telepon" type="tel" inputmode="numeric" pattern="[0-9]*" title="Nomor telepon hanya boleh berisi angka 0–9." aria-describedby="pesan-nomor-telepon" value="{{ old('nomor_telepon') }}" maxlength="30" autocomplete="tel" required><p class="field-error" id="pesan-nomor-telepon" role="alert" hidden>Nomor telepon hanya boleh berisi angka 0–9.</p></div>
                         <div class="form-field span-full"><label for="alamat_lengkap">Alamat</label><textarea id="alamat_lengkap" name="alamat_lengkap" required>{{ old('alamat_lengkap') }}</textarea></div>
                     </div>
                 </section>

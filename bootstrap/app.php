@@ -65,6 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withCommands([AzharilaundryMigrate::class])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
+        $middleware->trimStrings(except: ['nomor_telepon']);
 
         $middleware->alias([
             'akun.aktif' => PastikanAkunAktif::class,

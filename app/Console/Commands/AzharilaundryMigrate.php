@@ -13,7 +13,7 @@ use Throwable;
 
 class AzharilaundryMigrate extends Command
 {
-    protected $signature = 'azharilaundry:migrate {--disposable : Require a disposable database name for isolated test runs} {--only-token-reset-cleanup : Run only the approved token reset cleanup migration}';
+    protected $signature = 'azharilaundry:migrate {--disposable : Require a disposable database name for isolated test runs} {--allow-operational : Explicitly allow the local azharilaundry database for the customer index migration} {--only-token-reset-cleanup : Run only the approved token reset cleanup migration} {--only-customer-index : Run only the approved customer index migration}';
 
     protected $description = 'Run the approved Azharilaundry migrations with preflight and a MySQL advisory lock.';
 
@@ -23,15 +23,28 @@ class AzharilaundryMigrate extends Command
 
     private const TOKEN_RESET_MIGRATION = '2026_12_05_000001_drop_token_reset_kata_sandi_table';
 
+    private const CUSTOMER_INDEX_MIGRATION = '2026_11_26_000001_make_transaksi_customer_index_non_unique';
+
     public function handle(): int
     {
         $connectionName = (string) config('database.default');
         $connection = DB::connection($connectionName);
         $this->assertTargetIdentity($connection);
         $onlyTokenResetCleanup = (bool) $this->option('only-token-reset-cleanup');
+        $onlyCustomerIndex = (bool) $this->option('only-customer-index');
+
+        if ($this->option('allow-operational') && ! $onlyCustomerIndex) {
+            throw new RuntimeException('--allow-operational hanya dapat digunakan bersama --only-customer-index.');
+        }
+
+        if ($onlyTokenResetCleanup && $onlyCustomerIndex) {
+            throw new RuntimeException('Pilih hanya satu jalur migration khusus dalam satu pemanggilan.');
+        }
 
         if ($onlyTokenResetCleanup) {
             $this->assertLocalTokenCleanupTarget($connection);
+        } elseif ($onlyCustomerIndex) {
+            $this->assertLocalCustomerIndexTarget($connection);
         }
 
         $lock = $connection->selectOne('SELECT GET_LOCK(?, 10) AS acquired', [self::LOCK_NAME]);
@@ -43,6 +56,8 @@ class AzharilaundryMigrate extends Command
         try {
             if ($onlyTokenResetCleanup) {
                 $this->runOnlyTokenResetCleanup($connection, $connectionName);
+            } elseif ($onlyCustomerIndex) {
+                $this->runOnlyCustomerIndexMigration($connection, $connectionName);
             } else {
                 $this->runNormalMigrations($connection, $connectionName);
             }
@@ -176,6 +191,259 @@ class AzharilaundryMigrate extends Command
 
         $this->assertConnectionUnchanged($connectionName, $pdo);
         $this->info('Migration khusus token reset selesai; hanya target yang dihapus dan seluruh pemeriksaan pascamigrasi lulus.');
+    }
+
+    private function runOnlyCustomerIndexMigration(Connection $connection, string $connectionName): void
+    {
+        $schema = $connection->getSchemaBuilder();
+        if (! $schema->hasTable('migrations')) {
+            throw new RuntimeException('Jalur indeks pelanggan mensyaratkan tabel migrations yang sudah tersedia.');
+        }
+
+        $this->assertMigrationRepository($connection);
+        if (AzharilaundrySchemaContract::hasBaselineMarker($connection)) {
+            throw new RuntimeException('Penanda baseline masih ada; jalur indeks pelanggan dibatalkan.');
+        }
+
+        foreach (['pelanggan', 'transaksi'] as $table) {
+            if (! $schema->hasTable($table)) {
+                throw new RuntimeException("Tabel {$table} tidak tersedia; jalur indeks pelanggan dibatalkan.");
+            }
+        }
+
+        $this->assertCustomerIndexColumns($connection);
+        $this->assertCustomerIndexForeignKey($connection);
+
+        $migrationPath = database_path('migrations/'.self::CUSTOMER_INDEX_MIGRATION.'.php');
+        if (! is_file($migrationPath)) {
+            throw new RuntimeException('File migration indeks pelanggan tidak ditemukan.');
+        }
+        if (strlen(self::CUSTOMER_INDEX_MIGRATION) > 100) {
+            throw new RuntimeException('Nama migration indeks pelanggan melebihi batas 100 karakter repository migrations.');
+        }
+
+        $repository = $this->laravel->make('migration.repository');
+        $repository->setSource($connectionName);
+        $beforeRows = $this->migrationRows($connection);
+        $targetRows = array_values(array_filter(
+            $beforeRows,
+            static fn (array $row): bool => $row[1] === self::CUSTOMER_INDEX_MIGRATION,
+        ));
+        if (count($targetRows) > 1) {
+            throw new RuntimeException('Migration indeks pelanggan tercatat lebih dari sekali; tidak ada perubahan yang dilakukan.');
+        }
+        if ($targetRows !== []) {
+            $this->assertCustomerIndexReady($connection);
+            $this->info('Migration indeks pelanggan sudah tercatat dan index telah diverifikasi; tidak dijalankan ulang.');
+
+            return;
+        }
+
+        $before = [
+            'tables' => $this->baseTableNames($connection),
+            'customer_count' => (int) $connection->table('pelanggan')->count(),
+            'transaction_count' => (int) $connection->table('transaksi')->count(),
+            'foreign_keys' => $this->allForeignKeys($connection),
+            'migration_table' => $this->migrationRepositoryStructure($connection),
+            'migration_rows' => $beforeRows,
+        ];
+
+        $migrator = $this->laravel->make('migrator');
+        $pdo = $connection->getPdo();
+        $migrator->usingConnection($connectionName, function () use ($migrator, $connectionName, $pdo, $migrationPath): void {
+            $migrator->run([$migrationPath], ['step' => false]);
+
+            $this->assertConnectionUnchanged($connectionName, $pdo);
+        });
+
+        $after = [
+            'tables' => $this->baseTableNames($connection),
+            'customer_count' => (int) $connection->table('pelanggan')->count(),
+            'transaction_count' => (int) $connection->table('transaksi')->count(),
+            'foreign_keys' => $this->allForeignKeys($connection),
+            'migration_table' => $this->migrationRepositoryStructure($connection),
+            'migration_rows' => $this->migrationRows($connection),
+        ];
+        if ($before['tables'] !== $after['tables']
+            || $before['customer_count'] !== $after['customer_count']
+            || $before['transaction_count'] !== $after['transaction_count']
+            || $before['foreign_keys'] !== $after['foreign_keys']
+            || $before['migration_table'] !== $after['migration_table']) {
+            throw new RuntimeException('Verifikasi gagal: tabel, data, foreign key, atau struktur migrations berubah di luar target index.');
+        }
+
+        $preservedRows = array_values(array_filter(
+            $after['migration_rows'],
+            static fn (array $row): bool => $row[1] !== self::CUSTOMER_INDEX_MIGRATION,
+        ));
+        $addedRows = array_values(array_filter(
+            $after['migration_rows'],
+            static fn (array $row): bool => $row[1] === self::CUSTOMER_INDEX_MIGRATION,
+        ));
+        if ($preservedRows !== $before['migration_rows']
+            || count($addedRows) !== 1
+            || count($after['migration_rows']) !== count($before['migration_rows']) + 1) {
+            throw new RuntimeException('Verifikasi gagal: catatan migration lama harus tetap identik dan hanya satu migration indeks pelanggan boleh ditambahkan.');
+        }
+
+        $this->assertCustomerIndexReady($connection);
+        $this->assertConnectionUnchanged($connectionName, $pdo);
+        $this->info('Migration indeks pelanggan selesai; hanya index target yang dikoreksi dan foreign key serta data tetap terverifikasi.');
+    }
+
+    private function assertLocalCustomerIndexTarget(Connection $connection): void
+    {
+        if (! app()->environment(['local', 'testing'])) {
+            throw new RuntimeException('Jalur indeks pelanggan khusus hanya diizinkan pada environment local atau testing.');
+        }
+
+        $host = strtolower((string) $connection->getConfig('host'));
+        if (! in_array($host, ['127.0.0.1', 'localhost', '::1'], true)) {
+            throw new RuntimeException('Jalur indeks pelanggan khusus hanya diizinkan untuk koneksi MySQL loopback lokal.');
+        }
+
+        $identity = $connection->selectOne('SELECT @@hostname AS server_host, @@port AS server_port');
+        $localHostname = gethostname();
+        $configuredPort = (int) $connection->getConfig('port');
+        if (! $identity
+            || ! is_string($localHostname)
+            || strtolower(rtrim((string) $identity->server_host, '.')) !== strtolower(rtrim($localHostname, '.'))
+            || $configuredPort < 1
+            || (int) $identity->server_port !== $configuredPort) {
+            throw new RuntimeException('Host dan port koneksi MySQL tidak sesuai dengan server lokal yang diverifikasi.');
+        }
+
+        $database = strtolower($connection->getDatabaseName());
+        if (str_starts_with($database, 'azharilaundry_disposable')) {
+            if ($this->option('allow-operational')) {
+                throw new RuntimeException('--allow-operational tidak dapat digunakan untuk database disposable.');
+            }
+            if (! $this->option('disposable')) {
+                throw new RuntimeException('Database disposable hanya dapat dipakai bersama opsi --disposable.');
+            }
+
+            return;
+        }
+
+        if ($this->option('disposable')
+            || ! app()->environment('local')
+            || $database !== 'azharilaundry') {
+            throw new RuntimeException('Jalur indeks pelanggan hanya menerima database azharilaundry lokal dengan --allow-operational atau database disposable dengan --disposable.');
+        }
+
+        if (! $this->option('allow-operational')) {
+            throw new RuntimeException('Database operasional azharilaundry memerlukan persetujuan eksplisit --allow-operational.');
+        }
+    }
+
+    private function assertCustomerIndexColumns(Connection $connection): void
+    {
+        $columns = $connection->select(
+            'SELECT TABLE_NAME, COLUMN_TYPE, IS_NULLABLE
+             FROM INFORMATION_SCHEMA.COLUMNS
+             WHERE TABLE_SCHEMA = ? AND COLUMN_NAME = ? AND TABLE_NAME IN (?, ?)',
+            [$connection->getDatabaseName(), 'nomor_pelanggan', 'pelanggan', 'transaksi'],
+        );
+        $actual = [];
+        foreach ($columns as $column) {
+            $actual[$column->TABLE_NAME] = $column;
+        }
+
+        foreach (['pelanggan', 'transaksi'] as $table) {
+            $column = $actual[$table] ?? null;
+            if (! $column
+                || strtolower($column->COLUMN_TYPE) !== 'bigint unsigned'
+                || $column->IS_NULLABLE !== 'NO') {
+                throw new RuntimeException("{$table}.nomor_pelanggan harus BIGINT UNSIGNED NOT NULL sebelum koreksi index.");
+            }
+        }
+    }
+
+    private function assertCustomerIndexForeignKey(Connection $connection): void
+    {
+        $rows = $connection->select(
+            'SELECT k.CONSTRAINT_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_NAME,
+                    k.REFERENCED_COLUMN_NAME, r.DELETE_RULE, r.UPDATE_RULE
+             FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE k
+             JOIN INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS r
+               ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA
+              AND r.TABLE_NAME = k.TABLE_NAME
+              AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
+             WHERE k.CONSTRAINT_SCHEMA = ? AND k.TABLE_NAME = ?
+               AND k.COLUMN_NAME = ? AND k.REFERENCED_TABLE_NAME IS NOT NULL',
+            [$connection->getDatabaseName(), 'transaksi', 'nomor_pelanggan'],
+        );
+        if (count($rows) !== 1
+            || $rows[0]->COLUMN_NAME !== 'nomor_pelanggan'
+            || $rows[0]->REFERENCED_TABLE_NAME !== 'pelanggan'
+            || $rows[0]->REFERENCED_COLUMN_NAME !== 'nomor_pelanggan'
+            || strtoupper($rows[0]->DELETE_RULE) !== 'RESTRICT'
+            || strtoupper($rows[0]->UPDATE_RULE) !== 'RESTRICT') {
+            throw new RuntimeException(
+                'Foreign key transaksi.nomor_pelanggan harus tepat satu dan merujuk pelanggan.nomor_pelanggan dengan RESTRICT/RESTRICT.'
+            );
+        }
+    }
+
+    private function assertCustomerIndexReady(Connection $connection): void
+    {
+        $rows = $connection->select(
+            'SELECT INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, COLUMN_NAME, SUB_PART
+             FROM INFORMATION_SCHEMA.STATISTICS
+             WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
+             ORDER BY INDEX_NAME, SEQ_IN_INDEX',
+            [$connection->getDatabaseName(), 'transaksi'],
+        );
+        $indexes = [];
+        foreach ($rows as $row) {
+            $indexes[$row->INDEX_NAME][] = $row;
+        }
+
+        $normalIndexFound = false;
+        foreach ($indexes as $name => $columns) {
+            $isExactCustomerIndex = count($columns) === 1
+                && $columns[0]->COLUMN_NAME === 'nomor_pelanggan'
+                && $columns[0]->SUB_PART === null;
+            if ($name === 'uq_transaksi_pelanggan'
+                || ($name === 'ix_transaksi_nomor_pelanggan'
+                    && (! $isExactCustomerIndex || (int) $columns[0]->NON_UNIQUE !== 1))) {
+                throw new RuntimeException('Migration indeks tercatat, tetapi definisi index pelanggan tidak sesuai.');
+            }
+
+            foreach ($columns as $column) {
+                if ($column->COLUMN_NAME === 'nomor_pelanggan' && (int) $column->NON_UNIQUE === 0) {
+                    throw new RuntimeException('Migration indeks tercatat, tetapi unique index masih membatasi transaksi per pelanggan.');
+                }
+            }
+
+            if ($isExactCustomerIndex && (int) $columns[0]->NON_UNIQUE === 1) {
+                $normalIndexFound = true;
+            }
+        }
+
+        if (! $normalIndexFound) {
+            throw new RuntimeException('Migration indeks tercatat, tetapi index biasa satu kolom nomor_pelanggan tidak tersedia.');
+        }
+    }
+
+    /**
+     * @return list<array<int, mixed>>
+     */
+    private function allForeignKeys(Connection $connection): array
+    {
+        return $this->normalizeMetadataRows($connection->select(
+            'SELECT k.TABLE_NAME, k.CONSTRAINT_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_NAME,
+                    k.REFERENCED_COLUMN_NAME, r.DELETE_RULE, r.UPDATE_RULE
+             FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE k
+             JOIN INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS r
+               ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA
+              AND r.TABLE_NAME = k.TABLE_NAME
+              AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
+             WHERE k.CONSTRAINT_SCHEMA = ?
+               AND k.REFERENCED_TABLE_NAME IS NOT NULL
+             ORDER BY k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION',
+            [$connection->getDatabaseName()],
+        ));
     }
 
     private function assertLocalTokenCleanupTarget(Connection $connection): void

@@ -2,14 +2,19 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Database\Events\MigrationStarted;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Tests\TestCase;
 
 class AzharilaundryCustomerIndexMigrationTest extends TestCase
 {
+    private bool $testDatabaseInitialized = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -21,16 +26,47 @@ class AzharilaundryCustomerIndexMigrationTest extends TestCase
         config(['database.default' => 'mysql']);
         DB::purge('mysql');
 
-        $database = DB::connection('mysql')->getDatabaseName();
+        $connection = DB::connection('mysql');
+        $database = $connection->getDatabaseName();
         if (! str_starts_with(strtolower($database), 'azharilaundry_disposable')) {
             throw new RuntimeException('MySQL migration tests require an azharilaundry_disposable* database.');
         }
+
+        $identity = $connection->selectOne(
+            'SELECT DATABASE() AS database_name, @@hostname AS server_host, @@port AS server_port, VERSION() AS server_version'
+        );
+        $configuredHost = strtolower((string) $connection->getConfig('host'));
+        $localHostname = gethostname();
+        $configuredPort = (int) $connection->getConfig('port');
+        if (! $identity
+            || $identity->database_name !== $database
+            || ! in_array($configuredHost, ['127.0.0.1', 'localhost', '::1'], true)
+            || ! is_string($localHostname)
+            || strtolower(rtrim((string) $identity->server_host, '.')) !== strtolower(rtrim($localHostname, '.'))
+            || $configuredPort < 1
+            || (int) $identity->server_port !== $configuredPort
+            || ! preg_match('/^8\./', (string) $identity->server_version)) {
+            throw new RuntimeException('Migration tests require a verified local MySQL 8 disposable database with matching host and port.');
+        }
+
+        $tables = $connection->select(
+            'SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+             WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = ?',
+            [$database, 'BASE TABLE'],
+        );
+        if ($tables !== []) {
+            throw new RuntimeException('Disposable migration-test database must be empty; no tables were changed.');
+        }
+
+        $this->testDatabaseInitialized = true;
     }
 
     protected function tearDown(): void
     {
-        if (env('AZHARILAUNDRY_MYSQL_DISPOSABLE') === '1'
+        if ($this->testDatabaseInitialized
+            && env('AZHARILAUNDRY_MYSQL_DISPOSABLE') === '1'
             && str_starts_with(strtolower((string) config('database.connections.mysql.database')), 'azharilaundry_disposable')) {
+            Schema::connection('mysql')->dropIfExists('migrations');
             Schema::connection('mysql')->dropIfExists('transaksi');
             Schema::connection('mysql')->dropIfExists('pelanggan');
             Schema::connection('mysql')->dropIfExists('pelanggan_lain');
@@ -44,6 +80,10 @@ class AzharilaundryCustomerIndexMigrationTest extends TestCase
         $this->buatSchema(true, false);
         DB::connection('mysql')->table('pelanggan')->insert(['nomor_pelanggan' => 101]);
         DB::connection('mysql')->table('transaksi')->insert(['nomor_pelanggan' => 101]);
+        $pelangganBefore = DB::connection('mysql')->table('pelanggan')
+            ->get()->map(static fn (object $row): array => (array) $row)->all();
+        $transaksiBefore = DB::connection('mysql')->table('transaksi')
+            ->get()->map(static fn (object $row): array => (array) $row)->all();
 
         $this->jalankanMigration();
 
@@ -51,6 +91,10 @@ class AzharilaundryCustomerIndexMigrationTest extends TestCase
         $this->assertArrayHasKey('ix_transaksi_nomor_pelanggan', $indexes);
         $this->assertSame(1, $indexes['ix_transaksi_nomor_pelanggan']['non_unique']);
         $this->assertArrayNotHasKey('uq_transaksi_pelanggan', $indexes);
+        $this->assertSame($pelangganBefore, DB::connection('mysql')->table('pelanggan')
+            ->get()->map(static fn (object $row): array => (array) $row)->all());
+        $this->assertSame($transaksiBefore, DB::connection('mysql')->table('transaksi')
+            ->get()->map(static fn (object $row): array => (array) $row)->all());
         $this->assertSame(1, DB::connection('mysql')->table('transaksi')->where('nomor_pelanggan', 101)->count());
         $this->assertForeignKeyTetapRestrict();
     }
@@ -76,6 +120,22 @@ class AzharilaundryCustomerIndexMigrationTest extends TestCase
         $this->jalankanMigration();
 
         $this->assertSame($before, $this->indexes());
+        $this->assertForeignKeyTetapRestrict();
+    }
+
+    public function test_satu_pelanggan_dapat_direferensikan_dua_transaksi_mysql(): void
+    {
+        $this->buatSchema(true, false);
+        DB::connection('mysql')->table('pelanggan')->insert(['nomor_pelanggan' => 101]);
+
+        $this->jalankanMigration();
+        DB::connection('mysql')->table('transaksi')->insert([
+            ['nomor_pelanggan' => 101],
+            ['nomor_pelanggan' => 101],
+        ]);
+
+        $this->assertSame(2, DB::connection('mysql')->table('transaksi')->where('nomor_pelanggan', 101)->count());
+        $this->assertSame(1, DB::connection('mysql')->table('pelanggan')->count());
         $this->assertForeignKeyTetapRestrict();
     }
 
@@ -114,6 +174,117 @@ class AzharilaundryCustomerIndexMigrationTest extends TestCase
         $this->assertSame($before, $this->indexes());
     }
 
+    public function test_command_terbatas_hanya_menjalankan_migration_index_dan_menjaga_data_relasi(): void
+    {
+        $this->buatSchema(true, false);
+        DB::connection('mysql')->table('pelanggan')->insert(['nomor_pelanggan' => 101]);
+        DB::connection('mysql')->table('transaksi')->insert(['nomor_pelanggan' => 101]);
+        $this->buatMigrationLedger();
+        DB::connection('mysql')->table('migrations')->insert([
+            ['migration' => '2026_11_22_000000_adopt_existing_azharilaundry_schema', 'batch' => 2],
+            ['migration' => '2026_11_23_000001_add_description_and_active_status_to_layanan_table', 'batch' => 3],
+        ]);
+
+        $tablesBefore = $this->tableNames();
+        $pelangganBefore = DB::connection('mysql')->table('pelanggan')
+            ->get()->map(static fn (object $row): array => (array) $row)->all();
+        $transaksiBefore = DB::connection('mysql')->table('transaksi')
+            ->get()->map(static fn (object $row): array => (array) $row)->all();
+        $migrationRowsBefore = $this->migrationRows();
+        $foreignKeysBefore = $this->foreignKeys();
+        $started = [];
+        Event::listen(MigrationStarted::class, function (MigrationStarted $event) use (&$started): void {
+            $started[] = [$event->name, $event->method];
+        });
+
+        $exitCode = Artisan::call('azharilaundry:migrate', [
+            '--disposable' => true,
+            '--only-customer-index' => true,
+        ]);
+
+        $this->assertSame(0, $exitCode, Artisan::output());
+        $this->assertSame(
+            [['2026_11_26_000001_make_transaksi_customer_index_non_unique', 'up']],
+            $started,
+        );
+        $this->assertSame($tablesBefore, $this->tableNames());
+        $this->assertSame($pelangganBefore, DB::connection('mysql')->table('pelanggan')
+            ->get()->map(static fn (object $row): array => (array) $row)->all());
+        $this->assertSame($transaksiBefore, DB::connection('mysql')->table('transaksi')
+            ->get()->map(static fn (object $row): array => (array) $row)->all());
+        $this->assertSame($foreignKeysBefore, $this->foreignKeys());
+
+        $indexes = $this->indexes();
+        $this->assertArrayNotHasKey('uq_transaksi_pelanggan', $indexes);
+        $this->assertSame(1, $indexes['ix_transaksi_nomor_pelanggan']['non_unique']);
+        $this->assertForeignKeyTetapRestrict();
+
+        $migrationRowsAfter = $this->migrationRows();
+        $preservedMigrationRows = array_values(array_filter(
+            $migrationRowsAfter,
+            static fn (array $row): bool => $row[1] !== '2026_11_26_000001_make_transaksi_customer_index_non_unique',
+        ));
+        $newMigrationRows = array_values(array_filter(
+            $migrationRowsAfter,
+            static fn (array $row): bool => $row[1] === '2026_11_26_000001_make_transaksi_customer_index_non_unique',
+        ));
+        $this->assertSame($migrationRowsBefore, $preservedMigrationRows);
+        $this->assertCount(1, $newMigrationRows);
+        $this->assertSame(4, $newMigrationRows[0][2]);
+        $this->assertSame(1, (int) DB::connection('mysql')
+            ->selectOne('SELECT IS_FREE_LOCK(?) AS is_free', ['azharilaundry:migrate:v1'])->is_free);
+    }
+
+    public function test_opsi_persetujuan_harus_cocok_dengan_target_database(): void
+    {
+        try {
+            Artisan::call('azharilaundry:migrate', [
+                '--only-customer-index' => true,
+            ]);
+            $this->fail('Database disposable seharusnya mensyaratkan opsi --disposable.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('Database disposable hanya dapat dipakai bersama opsi --disposable', $exception->getMessage());
+        }
+
+        try {
+            Artisan::call('azharilaundry:migrate', [
+                '--disposable' => true,
+                '--allow-operational' => true,
+                '--only-customer-index' => true,
+            ]);
+            $this->fail('Database disposable seharusnya menolak opsi --allow-operational.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('--allow-operational tidak dapat digunakan untuk database disposable', $exception->getMessage());
+        }
+    }
+
+    public function test_command_tidak_menjalankan_ulang_migration_tercatat_dengan_index_valid(): void
+    {
+        $this->buatSchema(false, true);
+        $this->buatMigrationLedger();
+        DB::connection('mysql')->table('migrations')->insert([
+            'migration' => '2026_11_26_000001_make_transaksi_customer_index_non_unique',
+            'batch' => 1,
+        ]);
+        $before = $this->indexes();
+        $started = [];
+        Event::listen(MigrationStarted::class, function (MigrationStarted $event) use (&$started): void {
+            $started[] = [$event->name, $event->method];
+        });
+
+        $exitCode = Artisan::call('azharilaundry:migrate', [
+            '--disposable' => true,
+            '--only-customer-index' => true,
+        ]);
+
+        $this->assertSame(0, $exitCode, Artisan::output());
+        $this->assertSame([], $started);
+        $this->assertSame($before, $this->indexes());
+        $this->assertCount(1, DB::connection('mysql')->table('migrations')
+            ->where('migration', '2026_11_26_000001_make_transaksi_customer_index_non_unique')
+            ->get());
+    }
+
     private function buatSchema(bool $unique, bool $normal, bool $foreignKeyCorrect = true): void
     {
         $schema = Schema::connection('mysql');
@@ -150,6 +321,66 @@ class AzharilaundryCustomerIndexMigrationTest extends TestCase
     {
         $migration = require database_path('migrations/2026_11_26_000001_make_transaksi_customer_index_non_unique.php');
         $migration->up();
+    }
+
+    private function buatMigrationLedger(): void
+    {
+        Schema::connection('mysql')->create('migrations', function (Blueprint $table): void {
+            $table->engine = 'InnoDB';
+            $table->charset = 'utf8mb4';
+            $table->collation = 'utf8mb4_unicode_ci';
+            $table->increments('id');
+            $table->string('migration', 100)
+                ->charset('utf8mb4')
+                ->collation('utf8mb4_unicode_ci');
+            $table->integer('batch');
+        });
+    }
+
+    /**
+     * @return list<array{int, string, int}>
+     */
+    private function migrationRows(): array
+    {
+        return DB::connection('mysql')->table('migrations')
+            ->orderBy('id')
+            ->get(['id', 'migration', 'batch'])
+            ->map(static fn (object $row): array => [(int) $row->id, $row->migration, (int) $row->batch])
+            ->all();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function tableNames(): array
+    {
+        $rows = DB::connection('mysql')->select(
+            'SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = ? ORDER BY TABLE_NAME',
+            ['BASE TABLE'],
+        );
+
+        return array_map(static fn (object $row): string => $row->TABLE_NAME, $rows);
+    }
+
+    /**
+     * @return list<array<int, mixed>>
+     */
+    private function foreignKeys(): array
+    {
+        $rows = DB::connection('mysql')->select(
+            'SELECT k.TABLE_NAME, k.CONSTRAINT_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_NAME,
+                    k.REFERENCED_COLUMN_NAME, r.DELETE_RULE, r.UPDATE_RULE
+             FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE k
+             JOIN INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS r
+               ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA
+              AND r.TABLE_NAME = k.TABLE_NAME
+              AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
+             WHERE k.CONSTRAINT_SCHEMA = DATABASE() AND k.REFERENCED_TABLE_NAME IS NOT NULL
+             ORDER BY k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION'
+        );
+
+        return array_map(static fn (object $row): array => array_values((array) $row), $rows);
     }
 
     /**

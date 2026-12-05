@@ -268,51 +268,6 @@ final class AzharilaundrySchemaContract
         return array_keys(self::TABLE_COLUMNS);
     }
 
-    public static function assertTokenResetSchema(Connection $connection): void
-    {
-        if ($connection->getDriverName() !== 'mysql') {
-            throw new RuntimeException('Schema token reset Azharilaundry hanya mendukung MySQL.');
-        }
-
-        $database = $connection->getDatabaseName();
-        $table = $connection->selectOne(
-            'SELECT ENGINE, TABLE_COLLATION FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?',
-            [$database, 'token_reset_kata_sandi'],
-        );
-        $columns = $connection->select(
-            'SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, CHARACTER_SET_NAME, COLLATION_NAME
-             FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION',
-            [$database, 'token_reset_kata_sandi'],
-        );
-        $primary = $connection->select(
-            'SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
-             WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND CONSTRAINT_NAME = ? ORDER BY ORDINAL_POSITION',
-            [$database, 'token_reset_kata_sandi', 'PRIMARY'],
-        );
-        $actualColumns = array_map(
-            static fn (object $column): array => [
-                $column->COLUMN_NAME,
-                strtolower($column->COLUMN_TYPE),
-                $column->IS_NULLABLE,
-                $column->CHARACTER_SET_NAME,
-                $column->COLLATION_NAME,
-            ],
-            $columns,
-        );
-
-        if (! $table
-            || strtoupper((string) $table->ENGINE) !== 'INNODB'
-            || $table->TABLE_COLLATION !== 'utf8mb4_unicode_ci'
-            || $actualColumns !== [
-                ['email', 'varchar(100)', 'NO', 'utf8mb4', 'utf8mb4_unicode_ci'],
-                ['token', 'varchar(100)', 'NO', 'utf8mb4', 'utf8mb4_unicode_ci'],
-                ['created_at', 'timestamp', 'YES', null, null],
-            ]
-            || array_map(static fn (object $row): string => $row->COLUMN_NAME, $primary) !== ['email']) {
-            throw new RuntimeException('Schema token_reset_kata_sandi tidak sesuai kontrak InnoDB/utf8mb4_unicode_ci.');
-        }
-    }
-
     /**
      * @param  list<string>  $ran
      */

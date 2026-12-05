@@ -38,9 +38,9 @@ class AzharilaundryReadinessTest extends TestCase
         });
         DB::connection('sqlite')->table('migrations')->insert([
             ['migration' => '2026_11_22_000000_adopt_existing_azharilaundry_schema', 'batch' => 1],
-            ['migration' => '2026_11_22_000001_create_token_reset_kata_sandi_table', 'batch' => 1],
             ['migration' => '2026_11_23_000001_add_description_and_active_status_to_layanan_table', 'batch' => 1],
             ['migration' => '2026_11_26_000001_make_transaksi_customer_index_non_unique', 'batch' => 1],
+            ['migration' => '2026_12_05_000001_drop_token_reset_kata_sandi_table', 'batch' => 1],
         ]);
 
         $this->get('/ready')
@@ -61,9 +61,9 @@ class AzharilaundryReadinessTest extends TestCase
         });
         DB::connection('sqlite')->table('migrations')->insert([
             ['migration' => '2026_11_22_000000_adopt_existing_azharilaundry_schema', 'batch' => 1],
-            ['migration' => '2026_11_22_000001_create_token_reset_kata_sandi_table', 'batch' => 1],
             ['migration' => '2026_11_23_000001_add_description_and_active_status_to_layanan_table', 'batch' => 1],
             ['migration' => '2026_11_26_000001_make_transaksi_customer_index_non_unique', 'batch' => 1],
+            ['migration' => '2026_12_05_000001_drop_token_reset_kata_sandi_table', 'batch' => 1],
         ]);
         Schema::connection('sqlite')->create('azharilaundry_baseline_pending', function (Blueprint $table): void {
             $table->id();

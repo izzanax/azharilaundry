@@ -54,7 +54,7 @@ Admin tidak dapat membaca password Kasir setelah password di-hash. Reset mandiri
 
 Kode acak disimpan sebagai hash, berlaku 15 menit, hanya untuk akun Kasir aktif, dan kode baru membatalkan kode sebelumnya. Maksimal lima percobaan salah; percobaan kelima membatalkan kode. Endpoint pemakaian dan penerbitan memakai rate limit. Catatan audit menyimpan aktor, target, waktu, dan alasan tanpa kode/hash kode/password. Pemulihan Admin/Owner hanya melalui `php artisan azharilaundry:reset-kata-sandi` pada terminal server interaktif: username diminta, password tersembunyi dan dikonfirmasi, minimal 12 karakter dan maksimal 72 byte untuk bcrypt. Command hanya mengubah hash dan tidak mengaktifkan akun nonaktif.
 
-Migration historis dan tabel `token_reset_kata_sandi` tetap dipertahankan. Tidak ada route, Password Broker, atau alur aktif yang menggunakannya; penghapusan tabel bukan bagian dari perubahan ini.
+File dan catatan migration historis `token_reset_kata_sandi` tetap dipertahankan. Tidak ada route, Password Broker, atau alur aktif `main` yang menggunakannya; forward migration resmi menghapus tabel legacy.
 
 ### 3.2 Akses dan keamanan
 

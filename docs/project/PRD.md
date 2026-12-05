@@ -213,7 +213,7 @@ Ketentuan:
 
 1. Username wajib dan unik; email boleh kosong; tidak ada registrasi publik.
 2. Admin membuat akun Kasir dengan password yang diisi Admin; Kasir dapat menggantinya sendiri dan tidak dipaksa mengganti saat login pertama.
-3. Password tidak pernah disimpan/ditampilkan ulang dalam bentuk teks biasa. Tidak ada endpoint reset email; tabel dan migration historis `token_reset_kata_sandi` tetap dipertahankan dan tidak digunakan oleh alur aktif.
+3. Password tidak pernah disimpan/ditampilkan ulang dalam bentuk teks biasa. Tidak ada endpoint reset email; file dan catatan migration historis `token_reset_kata_sandi` dipertahankan, tetapi forward migration resmi menghapus tabel yang tidak digunakan oleh alur aktif.
 4. Kode Kasir tercatat aman, sekali pakai, maksimal lima percobaan salah, kedaluwarsa setelah 15 menit, dan tidak dapat dipakai untuk akun nonaktif.
 5. Dua transaksi untuk pelanggan sama tetap menjadi record terpisah; sistem tidak menggabungkan otomatis.
 6. Satu transaksi dapat memiliki lebih dari satu rincian layanan; semua subtotal dan total cocok dengan perhitungan server.

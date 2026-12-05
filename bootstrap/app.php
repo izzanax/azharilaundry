@@ -36,9 +36,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
                     $requiredMigrations = [
                         '2026_11_22_000000_adopt_existing_azharilaundry_schema',
-                        '2026_11_22_000001_create_token_reset_kata_sandi_table',
                         '2026_11_23_000001_add_description_and_active_status_to_layanan_table',
                         '2026_11_26_000001_make_transaksi_customer_index_non_unique',
+                        '2026_12_05_000001_drop_token_reset_kata_sandi_table',
                     ];
                     if (config('cache.default') === 'database') {
                         $requiredMigrations[] = '0001_01_01_000001_create_cache_table';

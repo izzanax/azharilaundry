@@ -13,17 +13,26 @@ use Throwable;
 
 class AzharilaundryMigrate extends Command
 {
-    protected $signature = 'azharilaundry:migrate {--disposable : Require a disposable database name for isolated test runs}';
+    protected $signature = 'azharilaundry:migrate {--disposable : Require a disposable database name for isolated test runs} {--only-token-reset-cleanup : Run only the approved token reset cleanup migration}';
 
     protected $description = 'Run the approved Azharilaundry migrations with preflight and a MySQL advisory lock.';
 
     private const LOCK_NAME = 'azharilaundry:migrate:v1';
+
+    private const TOKEN_RESET_TABLE = 'token_reset_kata_sandi';
+
+    private const TOKEN_RESET_MIGRATION = '2026_12_05_000001_drop_token_reset_kata_sandi_table';
 
     public function handle(): int
     {
         $connectionName = (string) config('database.default');
         $connection = DB::connection($connectionName);
         $this->assertTargetIdentity($connection);
+        $onlyTokenResetCleanup = (bool) $this->option('only-token-reset-cleanup');
+
+        if ($onlyTokenResetCleanup) {
+            $this->assertLocalTokenCleanupTarget($connection);
+        }
 
         $lock = $connection->selectOne('SELECT GET_LOCK(?, 10) AS acquired', [self::LOCK_NAME]);
         if ((int) ($lock->acquired ?? 0) !== 1) {
@@ -32,34 +41,11 @@ class AzharilaundryMigrate extends Command
 
         $migrationError = null;
         try {
-            $this->ensureMigrationRepository($connection);
-            $repository = $this->laravel->make('migration.repository');
-            $repository->setSource($connectionName);
-            $ran = $repository->getRan();
-            $this->assertMigrationNamesFitRepository();
-            $this->assertFrameworkMigrationState($connectionName, $ran);
-            $schemaAlreadyExists = AzharilaundrySchemaContract::prepareBaseline($connection, $ran);
-            if ($schemaAlreadyExists) {
-                $this->assertLayananMigrationState($connectionName);
+            if ($onlyTokenResetCleanup) {
+                $this->runOnlyTokenResetCleanup($connection, $connectionName);
+            } else {
+                $this->runNormalMigrations($connection, $connectionName);
             }
-
-            $migrator = $this->laravel->make('migrator');
-            $pdo = $connection->getPdo();
-            $migrator->usingConnection($connectionName, function () use ($migrator, $connectionName, $pdo): void {
-                $migrator->run($this->migrationPaths(), ['step' => false]);
-
-                if (spl_object_id(DB::connection($connectionName)->getPdo()) !== spl_object_id($pdo)) {
-                    throw new RuntimeException('Koneksi database berubah selama migration.');
-                }
-            });
-
-            AzharilaundrySchemaContract::assertExistingSchema($connection);
-            AzharilaundrySchemaContract::assertTokenResetSchema($connection);
-            if (! in_array('2026_11_22_000000_adopt_existing_azharilaundry_schema', $repository->getRan(), true)) {
-                throw new RuntimeException('Baseline Azharilaundry belum tercatat setelah migrator selesai.');
-            }
-            AzharilaundrySchemaContract::finishBaseline($connection);
-            $this->info('Migration Azharilaundry selesai dan schema terverifikasi.');
         } catch (Throwable $exception) {
             $migrationError = $exception;
         }
@@ -85,6 +71,325 @@ class AzharilaundryMigrate extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function runNormalMigrations(Connection $connection, string $connectionName): void
+    {
+        $this->ensureMigrationRepository($connection);
+        $repository = $this->laravel->make('migration.repository');
+        $repository->setSource($connectionName);
+        $ran = $repository->getRan();
+        $this->assertMigrationNamesFitRepository();
+        $this->assertFrameworkMigrationState($connectionName, $ran);
+        $schemaAlreadyExists = AzharilaundrySchemaContract::prepareBaseline($connection, $ran);
+        if ($schemaAlreadyExists) {
+            $this->assertLayananMigrationState($connectionName);
+        }
+
+        $migrator = $this->laravel->make('migrator');
+        $pdo = $connection->getPdo();
+        $migrator->usingConnection($connectionName, function () use ($migrator, $connectionName, $pdo): void {
+            $migrator->run($this->migrationPaths(), ['step' => false]);
+
+            $this->assertConnectionUnchanged($connectionName, $pdo);
+        });
+
+        AzharilaundrySchemaContract::assertExistingSchema($connection);
+        if (! in_array('2026_11_22_000000_adopt_existing_azharilaundry_schema', $repository->getRan(), true)) {
+            throw new RuntimeException('Baseline Azharilaundry belum tercatat setelah migrator selesai.');
+        }
+        AzharilaundrySchemaContract::finishBaseline($connection);
+        $this->info('Migration Azharilaundry selesai dan schema terverifikasi.');
+    }
+
+    private function runOnlyTokenResetCleanup(Connection $connection, string $connectionName): void
+    {
+        $schema = $connection->getSchemaBuilder();
+        if (! $schema->hasTable('migrations')) {
+            throw new RuntimeException('Jalur khusus mensyaratkan tabel migrations yang sudah tersedia; tidak ada tabel yang dibuat.');
+        }
+
+        $this->assertMigrationRepository($connection);
+        if (AzharilaundrySchemaContract::hasBaselineMarker($connection)) {
+            throw new RuntimeException('Penanda baseline masih ada; jalur khusus tidak membuat, mengubah, atau menghapus penanda tersebut.');
+        }
+
+        $missingDomainTables = array_values(array_filter(
+            AzharilaundrySchemaContract::tableNames(),
+            static fn (string $table): bool => ! $schema->hasTable($table),
+        ));
+        if ($missingDomainTables !== []) {
+            throw new RuntimeException(
+                'Tabel domain Azharilaundry wajib tersedia sebelum cleanup: '.implode(', ', $missingDomainTables).'.'
+            );
+        }
+
+        $repository = $this->laravel->make('migration.repository');
+        $repository->setSource($connectionName);
+        $ran = $repository->getRan();
+        $migrationPath = database_path('migrations/azharilaundry/'.self::TOKEN_RESET_MIGRATION.'.php');
+        if (! is_file($migrationPath)) {
+            throw new RuntimeException('File migration khusus penghapusan token reset tidak ditemukan.');
+        }
+        if (strlen(self::TOKEN_RESET_MIGRATION) > 100) {
+            throw new RuntimeException('Nama migration khusus melebihi batas 100 karakter repository migrations.');
+        }
+
+        $targetExists = $schema->hasTable(self::TOKEN_RESET_TABLE);
+        if (in_array(self::TOKEN_RESET_MIGRATION, $ran, true)) {
+            if ($targetExists) {
+                throw new RuntimeException(
+                    'Migration cleanup sudah tercatat tetapi tabel token_reset_kata_sandi masih ada; tidak ada perubahan yang dilakukan.'
+                );
+            }
+
+            $this->info('Migration cleanup sudah tercatat dan tabel target tidak ada; tidak dijalankan ulang.');
+
+            return;
+        }
+
+        if ($this->foreignKeysInvolvingTokenResetTable($connection) !== []) {
+            throw new RuntimeException('Foreign key ditemukan pada atau menuju tabel token_reset_kata_sandi; cleanup dibatalkan.');
+        }
+
+        if ($targetExists && (int) $connection->table(self::TOKEN_RESET_TABLE)->count() !== 0) {
+            throw new RuntimeException(
+                'Tabel token_reset_kata_sandi berisi data; cleanup ditolak tanpa perubahan database.'
+            );
+        }
+
+        $before = $this->captureCleanupState($connection);
+        $migrator = $this->laravel->make('migrator');
+        $pdo = $connection->getPdo();
+        $migrator->usingConnection($connectionName, function () use ($migrator, $connectionName, $pdo, $migrationPath): void {
+            $migrator->run([$migrationPath], ['step' => false]);
+
+            $this->assertConnectionUnchanged($connectionName, $pdo);
+        });
+
+        $after = $this->captureCleanupState($connection);
+        $this->verifyCleanupState($before, $after, $targetExists);
+
+        if ($schema->hasTable(self::TOKEN_RESET_TABLE)) {
+            throw new RuntimeException('Verifikasi gagal: tabel token_reset_kata_sandi masih tersedia setelah migration.');
+        }
+
+        $this->assertConnectionUnchanged($connectionName, $pdo);
+        $this->info('Migration khusus token reset selesai; hanya target yang dihapus dan seluruh pemeriksaan pascamigrasi lulus.');
+    }
+
+    private function assertLocalTokenCleanupTarget(Connection $connection): void
+    {
+        if (! app()->environment(['local', 'testing'])) {
+            throw new RuntimeException('Jalur cleanup khusus hanya diizinkan pada environment local atau testing.');
+        }
+
+        $host = strtolower((string) $connection->getConfig('host'));
+        if (! in_array($host, ['127.0.0.1', 'localhost', '::1'], true)) {
+            throw new RuntimeException('Jalur cleanup khusus hanya diizinkan untuk koneksi MySQL loopback lokal.');
+        }
+
+        $database = strtolower($connection->getDatabaseName());
+        $isDisposable = str_starts_with($database, 'azharilaundry_disposable');
+        if ($isDisposable) {
+            if (! $this->option('disposable')) {
+                throw new RuntimeException('Database disposable hanya dapat dipakai bersama opsi --disposable.');
+            }
+
+            return;
+        }
+
+        if (! app()->environment('local') || $database !== 'azharilaundry') {
+            throw new RuntimeException(
+                'Jalur cleanup lokal hanya menerima database azharilaundry pada APP_ENV=local atau database disposable terverifikasi.'
+            );
+        }
+    }
+
+    /**
+     * @return array{
+     *     tables: list<string>,
+     *     row_counts: array<string, int>,
+     *     token_row_count: int|null,
+     *     indexes: list<array<int, mixed>>,
+     *     foreign_keys: list<array<int, mixed>>,
+     *     migration_table: array<string, mixed>,
+     *     migration_rows: list<array<int, mixed>>
+     * }
+     */
+    private function captureCleanupState(Connection $connection): array
+    {
+        $database = $connection->getDatabaseName();
+        $tables = $this->baseTableNames($connection);
+        $rowCounts = [];
+        foreach (array_diff($tables, ['migrations', self::TOKEN_RESET_TABLE]) as $table) {
+            $rowCounts[$table] = (int) $connection->table($table)->count();
+        }
+        ksort($rowCounts);
+
+        $indexRows = $connection->select(
+            'SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, COLUMN_NAME, COLLATION, SUB_PART, NULLABLE, INDEX_TYPE, EXPRESSION
+             FROM INFORMATION_SCHEMA.STATISTICS
+             WHERE TABLE_SCHEMA = ? AND TABLE_NAME <> ?
+             ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX',
+            [$database, self::TOKEN_RESET_TABLE],
+        );
+        $foreignKeyRows = $connection->select(
+            'SELECT k.TABLE_NAME, k.CONSTRAINT_NAME, k.COLUMN_NAME, k.ORDINAL_POSITION,
+                    k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, r.UPDATE_RULE, r.DELETE_RULE
+             FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE k
+             JOIN INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS r
+               ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA
+              AND r.TABLE_NAME = k.TABLE_NAME
+              AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
+             WHERE k.CONSTRAINT_SCHEMA = ? AND k.REFERENCED_TABLE_NAME IS NOT NULL
+             ORDER BY k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION',
+            [$database],
+        );
+
+        return [
+            'tables' => $tables,
+            'row_counts' => $rowCounts,
+            'token_row_count' => in_array(self::TOKEN_RESET_TABLE, $tables, true)
+                ? (int) $connection->table(self::TOKEN_RESET_TABLE)->count()
+                : null,
+            'indexes' => $this->normalizeMetadataRows($indexRows),
+            'foreign_keys' => $this->normalizeMetadataRows($foreignKeyRows),
+            'migration_table' => $this->migrationRepositoryStructure($connection),
+            'migration_rows' => $this->migrationRows($connection),
+        ];
+    }
+
+    private function verifyCleanupState(array $before, array $after, bool $targetExisted): void
+    {
+        $expectedTables = $targetExisted
+            ? array_values(array_diff($before['tables'], [self::TOKEN_RESET_TABLE]))
+            : $before['tables'];
+        if ($after['tables'] !== $expectedTables) {
+            throw new RuntimeException(
+                'Verifikasi gagal: daftar tabel sebelum/sesudah tidak sesuai. Sebelum='
+                .json_encode($expectedTables, JSON_THROW_ON_ERROR)
+                .' Sesudah='.json_encode($after['tables'], JSON_THROW_ON_ERROR)
+            );
+        }
+
+        foreach (['row_counts', 'indexes', 'foreign_keys', 'migration_table'] as $key) {
+            if ($before[$key] !== $after[$key]) {
+                throw new RuntimeException(
+                    "Verifikasi gagal: {$key} berubah di luar penghapusan target. Sebelum="
+                    .json_encode($before[$key], JSON_THROW_ON_ERROR)
+                    .' Sesudah='.json_encode($after[$key], JSON_THROW_ON_ERROR)
+                );
+            }
+        }
+
+        $beforeRows = $before['migration_rows'];
+        $afterRows = $after['migration_rows'];
+        $beforeIds = array_column($beforeRows, 0);
+        $afterIds = array_column($afterRows, 0);
+        $added = array_values(array_filter(
+            $afterRows,
+            static fn (array $row): bool => ! in_array($row[0], $beforeIds, true),
+        ));
+        $removed = array_values(array_filter(
+            $beforeRows,
+            static fn (array $row): bool => ! in_array($row[0], $afterIds, true),
+        ));
+        if (count($added) !== 1
+            || $added[0][1] !== self::TOKEN_RESET_MIGRATION
+            || $removed !== []
+            || count($afterRows) !== count($beforeRows) + 1) {
+            throw new RuntimeException(
+                'Verifikasi gagal: perubahan migration ledger bukan tepat satu catatan cleanup. Sebelum='
+                .json_encode($beforeRows, JSON_THROW_ON_ERROR)
+                .' Sesudah='.json_encode($afterRows, JSON_THROW_ON_ERROR)
+            );
+        }
+    }
+
+    private function assertConnectionUnchanged(string $connectionName, object $pdo): void
+    {
+        if (spl_object_id(DB::connection($connectionName)->getPdo()) !== spl_object_id($pdo)) {
+            throw new RuntimeException('Koneksi database berubah selama migration.');
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function baseTableNames(Connection $connection): array
+    {
+        $tables = $connection->select(
+            'SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+             WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = ? ORDER BY TABLE_NAME',
+            [$connection->getDatabaseName(), 'BASE TABLE'],
+        );
+
+        return array_map(static fn (object $table): string => $table->TABLE_NAME, $tables);
+    }
+
+    /**
+     * @return list<array<int, mixed>>
+     */
+    private function normalizeMetadataRows(array $rows): array
+    {
+        return array_map(static fn (object $row): array => array_values((array) $row), $rows);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function migrationRepositoryStructure(Connection $connection): array
+    {
+        $database = $connection->getDatabaseName();
+
+        return [
+            'table' => (array) $connection->selectOne(
+                'SELECT ENGINE, TABLE_COLLATION FROM INFORMATION_SCHEMA.TABLES
+                 WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?',
+                [$database, 'migrations'],
+            ),
+            'columns' => $this->normalizeMetadataRows($connection->select(
+                'SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA,
+                        CHARACTER_SET_NAME, COLLATION_NAME, GENERATION_EXPRESSION
+                 FROM INFORMATION_SCHEMA.COLUMNS
+                 WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION',
+                [$database, 'migrations'],
+            )),
+            'indexes' => $this->normalizeMetadataRows($connection->select(
+                'SELECT INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, COLUMN_NAME, COLLATION, SUB_PART, INDEX_TYPE, EXPRESSION
+                 FROM INFORMATION_SCHEMA.STATISTICS
+                 WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? ORDER BY INDEX_NAME, SEQ_IN_INDEX',
+                [$database, 'migrations'],
+            )),
+        ];
+    }
+
+    /**
+     * @return list<array<int, mixed>>
+     */
+    private function migrationRows(Connection $connection): array
+    {
+        return $this->normalizeMetadataRows($connection->table('migrations')
+            ->orderBy('id')
+            ->get(['id', 'migration', 'batch'])
+            ->all());
+    }
+
+    /**
+     * @return list<array<int, mixed>>
+     */
+    private function foreignKeysInvolvingTokenResetTable(Connection $connection): array
+    {
+        return $this->normalizeMetadataRows($connection->select(
+            'SELECT TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME
+             FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
+             WHERE CONSTRAINT_SCHEMA = ?
+               AND REFERENCED_TABLE_NAME IS NOT NULL
+               AND (TABLE_NAME = ? OR REFERENCED_TABLE_NAME = ?)
+             ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION',
+            [$connection->getDatabaseName(), self::TOKEN_RESET_TABLE, self::TOKEN_RESET_TABLE],
+        ));
     }
 
     private function assertTargetIdentity(Connection $connection): void
@@ -280,9 +585,9 @@ class AzharilaundryMigrate extends Command
     {
         $paths = [
             database_path('migrations/2026_11_22_000000_adopt_existing_azharilaundry_schema.php'),
-            database_path('migrations/azharilaundry/2026_11_22_000001_create_token_reset_kata_sandi_table.php'),
             database_path('migrations/2026_11_23_000001_add_description_and_active_status_to_layanan_table.php'),
             database_path('migrations/2026_11_26_000001_make_transaksi_customer_index_non_unique.php'),
+            database_path('migrations/azharilaundry/2026_12_05_000001_drop_token_reset_kata_sandi_table.php'),
         ];
 
         if (config('cache.default') === 'database') {

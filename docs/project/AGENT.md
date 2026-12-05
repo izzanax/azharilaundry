@@ -57,7 +57,7 @@ Bedakan secara eksplisit:
 - Kasir yang lupa password menghubungi Admin. Admin, atau Owner hanya melalui halaman pemulihan khusus, memverifikasi identitas, mengisi alasan, dan menerbitkan kode sekali pakai 15 menit untuk Kasir aktif. Kode di-hash, dibatasi lima percobaan salah, percobaan kelima membatalkan kode, dan penerbitan baru membatalkan kode lama.
 - Audit penerbitan menyimpan aktor, target, waktu, dan alasan; jangan pernah menyimpan kode, hash kode, atau password dalam audit/log.
 - Pemulihan Admin/Owner hanya melalui command `php artisan azharilaundry:reset-kata-sandi` pada terminal server interaktif. Jangan menerima password sebagai argumen; gunakan prompt tersembunyi dan konfirmasi, minimal 12 karakter/maksimal 72 byte bcrypt, dan jangan mengubah role/email/status.
-- Pertahankan migration dan tabel historis `token_reset_kata_sandi`; jangan mengubah schema hanya untuk menonaktifkan flow email.
+- Pertahankan file dan catatan migration historis `token_reset_kata_sandi`, tetapi jangan sertakan migration pembuatnya pada allowlist instalasi baru. Forward migration resmi menghapus tabel; jangan melakukan penghapusan manual.
 - Admin dapat mengubah status akun Kasir dan melakukan reset; penghapusan permanen hanya jika tidak ada relasi/riwayat yang perlu dipertahankan, jika ada nonaktifkan.
 - Kebijakan akun Owner tidak diubah. Jangan menambahkan fitur buat/ubah Owner melalui form Kasir.
 - Jangan menambahkan atau menjalankan kolom `wajib_ganti_kata_sandi` untuk kebijakan yang sudah dibatalkan.
@@ -102,7 +102,7 @@ Bedakan secara eksplisit:
 - Struktur kolom tabel `pengguna` menggunakan nama aktual seperti `nama_pengguna`, `nilai_hash_kata_sandi`, `alamat_surel`, `peran_pengguna`, dan `status_akun_aktif`; selalu periksa model/schema sebelum menyebut field.
 - Build Vite pernah berhasil dan `public/build/manifest.json` tersedia. Jangan menjalankan instalasi/build ulang tanpa kebutuhan.
 - SMTP belum terkonfirmasi siap (`MAIL_MAILER=log` pernah tercatat); email tidak boleh dianggap berfungsi nyata.
-- Email tidak menjadi dependency untuk login username atau pemulihan akun. Tabel token reset historis tetap dipertahankan dan tidak boleh dipakai oleh flow aktif.
+- Email tidak menjadi dependency untuk login username atau pemulihan akun. Tabel legacy `token_reset_kata_sandi` dihapus melalui forward migration; tabel `bantuan_penggantian_kata_sandi_kasir` tetap dipertahankan untuk pemulihan Kasir oleh Admin.
 
 ## 5. Larangan dan pengamanan database
 

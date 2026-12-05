@@ -74,6 +74,7 @@ Command resmi:
 
 - Memastikan koneksi target adalah MySQL 8.x dan memeriksa identitas database.
 - Memperoleh MySQL advisory lock, memeriksa repository migration, riwayat, baseline, dan schema, lalu menjalankan allowlist migration.
+- Menjalankan forward migration yang menghapus tabel legacy `token_reset_kata_sandi`; file dan catatan migration historisnya tetap dipertahankan.
 - Membuat baseline hanya untuk database kosong yang memenuhi preflight; schema existing harus cocok dan tidak dibuat ulang.
 - Memvalidasi ulang schema dan membersihkan marker hanya setelah berhasil.
 - Menghitung batch dari riwayat melalui Laravel Migrator, bukan nilai batch hard-coded.
@@ -108,7 +109,8 @@ Readiness memverifikasi konektivitas dan status migration/baseline dengan query 
 - Kasir yang lupa password menghubungi Admin. Admin memverifikasi identitas, mengisi alasan wajib, lalu menerbitkan kode sekali pakai melalui pengelolaan akun Kasir. Owner dapat melakukan tindakan yang sama hanya pada halaman khusus pemulihan Kasir; Owner tidak mendapat akses umum untuk mengelola akun.
 - Kode berlaku 15 menit, hanya untuk Kasir aktif, tersimpan sebagai hash, memiliki maksimal lima percobaan salah, dan kode baru membatalkan kode sebelumnya. Berikan kode langsung melalui komunikasi pribadi; kode hanya ditampilkan sekali.
 - Untuk pemulihan Admin/Owner, gunakan Railway SSH pada service aplikasi lalu jalankan `php artisan azharilaundry:reset-kata-sandi`. Command meminta username dan password melalui prompt tersembunyi dengan konfirmasi; password tidak boleh menjadi argumen command, Railway variable, atau log. Command menolak akun Kasir dan tidak mengubah role, email, maupun status akun.
-- Email tidak dipakai untuk reset password. Migration historis serta tabel `token_reset_kata_sandi` sengaja tetap dipertahankan; jangan menghapusnya secara manual atau menjalankan migration penghapusan.
+- Email tidak dipakai untuk reset password pada versi `main`. Migration pembuat tabel `token_reset_kata_sandi` tetap sebagai sejarah, tetapi allowlist menjalankan forward migration untuk menghapus tabel. Jangan menghapus tabel secara manual.
+- Versi lama `railway-demo` yang masih memakai Password Broker untuk reset email tidak kompatibel dengan database setelah forward migration tersebut. Jangan berbagi database antara versi lama dan `main`; isolasi database atau hentikan versi lama sebelum deployment migration.
 
 ## 7. Verifikasi koneksi dan log
 

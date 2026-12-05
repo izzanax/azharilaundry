@@ -447,6 +447,82 @@ class OperasionalTransaksiTest extends TestCase
         $this->assertSame(0, DB::table('riwayat_perubahan_estimasi')->count());
     }
 
+    public function test_kartu_riwayat_tidak_tampil_untuk_semua_role_tetapi_fungsi_tetap_tersedia(): void
+    {
+        $kasir = $this->pengguna('kasir');
+        $admin = $this->pengguna('admin');
+        $owner = $this->pengguna('owner');
+        $transaksi = $this->transaksi($kasir);
+
+        DB::table('riwayat_perubahan_status_laundry')->insert([
+            'nomor_urutan_transaksi' => $transaksi->getKey(),
+            'status_sebelumnya' => 'diproses',
+            'status_sesudahnya' => 'siap_diambil',
+            'nomor_pengguna_pengubah' => $kasir->getKey(),
+            'waktu_perubahan' => now('UTC'),
+        ]);
+        DB::table('riwayat_penugasan_transaksi')->insert([
+            'nomor_urutan_transaksi' => $transaksi->getKey(),
+            'nomor_pengguna_kasir_yang_ditugaskan' => $kasir->getKey(),
+            'sumber_penugasan' => 'admin',
+            'nomor_pengguna_admin_pemberi_penugasan' => $admin->getKey(),
+            'waktu_penugasan' => now('UTC'),
+            'status_penugasan' => 'aktif',
+        ]);
+        DB::table('riwayat_perubahan_estimasi')->insert([
+            'nomor_urutan_transaksi' => $transaksi->getKey(),
+            'tanggal_estimasi_sebelumnya' => null,
+            'tanggal_estimasi_baru' => now('Asia/Jakarta')->addDays(2)->toDateString(),
+            'nomor_pengguna_pengubah' => $kasir->getKey(),
+            'waktu_perubahan' => now('UTC'),
+        ]);
+
+        $this->actingAs($kasir)
+            ->get(route('transaksi.detail', $transaksi->kode_transaksi))
+            ->assertOk()
+            ->assertDontSee('Riwayat status')
+            ->assertDontSee('Riwayat penugasan')
+            ->assertDontSee('Riwayat estimasi')
+            ->assertSee('Perubahan status laundry')
+            ->assertSee('Perbarui estimasi selesai')
+            ->assertSee('Pratinjau nota')
+            ->assertSee('Riwayat nota');
+
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
+
+        $this->actingAs($admin)
+            ->get(route('transaksi.detail', $transaksi->kode_transaksi))
+            ->assertOk()
+            ->assertDontSee('Riwayat status')
+            ->assertDontSee('Riwayat penugasan')
+            ->assertDontSee('Riwayat estimasi')
+            ->assertSee('Perubahan status laundry')
+            ->assertSee('Perbarui estimasi selesai')
+            ->assertSee('Penugasan Kasir')
+            ->assertSee('Pratinjau nota')
+            ->assertSee('Riwayat nota');
+
+        auth()->logout();
+        auth()->forgetGuards();
+        session()->flush();
+
+        $this->actingAs($owner)
+            ->get(route('transaksi.detail', $transaksi->kode_transaksi))
+            ->assertOk()
+            ->assertDontSee('Riwayat status')
+            ->assertDontSee('Riwayat penugasan')
+            ->assertDontSee('Riwayat estimasi')
+            ->assertDontSee('Perubahan status laundry')
+            ->assertDontSee('Perbarui estimasi selesai')
+            ->assertSee('Riwayat nota');
+
+        $this->assertDatabaseCount('riwayat_perubahan_status_laundry', 1);
+        $this->assertDatabaseCount('riwayat_penugasan_transaksi', 1);
+        $this->assertDatabaseCount('riwayat_perubahan_estimasi', 1);
+    }
+
     public function test_owner_boleh_melihat_transaksi_dan_riwayat_tetapi_tidak_mengubah(): void
     {
         $kasir = $this->pengguna('kasir');

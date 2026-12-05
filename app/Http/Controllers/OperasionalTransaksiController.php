@@ -245,8 +245,6 @@ class OperasionalTransaksiController extends Controller
             'riwayatPenugasan' => $riwayatPenugasan,
             'riwayatEstimasi' => $riwayatEstimasi,
             'namaPenggunaRiwayat' => Pengguna::query()->whereIn('nomor_pengguna', $nomorPengguna)->pluck('nama_lengkap', 'nomor_pengguna'),
-            'daftarKasir' => $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN
-                ? Pengguna::query()->where('peran_pengguna', Pengguna::PERAN_KASIR)->where('status_akun_aktif', true)->orderBy('nama_lengkap')->get() : collect(),
             'bolehUbahStatus' => $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN || $this->kasirBerhak($transaksi, $pengguna),
             'bolehUbahEstimasi' => $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN
                 || ($pengguna->peran_pengguna === Pengguna::PERAN_KASIR && (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey() && $transaksi->estimasi_dikunci_pada === null),

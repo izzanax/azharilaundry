@@ -81,24 +81,6 @@
             </section>
         @endif
 
-        @if($admin)
-            <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 class="text-lg font-semibold">Penugasan Kasir</h2>
-                <p class="mt-1 text-sm text-slate-600">Penugasan tetap aktif sampai Admin mengganti atau mencabutnya. Tidak ada masa kedaluwarsa otomatis.</p>
-                <form class="mt-4 flex flex-wrap items-end gap-3" method="post" action="{{ route('admin.transaksi.penugasan.tetapkan', $transaksi) }}">
-                    @csrf @method('PUT')
-                    <label class="min-w-56 flex-1 text-sm font-medium">Kasir aktif<select class="mt-1 w-full rounded border border-slate-300 p-2" name="nomor_pengguna_kasir" required><option value="">Pilih Kasir</option>@foreach($daftarKasir as $akun)<option value="{{ $akun->getKey() }}" @selected($kasirAktif && (int) $kasirAktif->nomor_pengguna_kasir_yang_ditugaskan === (int) $akun->getKey())>{{ $akun->nama_lengkap }}</option>@endforeach</select></label>
-                    <label class="min-w-56 flex-1 text-sm font-medium">Alasan penggantian (opsional)<input class="mt-1 w-full rounded border border-slate-300 p-2" name="alasan_perubahan_penugasan"></label>
-                    <button class="rounded bg-blue-700 px-4 py-2 font-semibold text-white" type="submit">Tetapkan / ganti Kasir</button>
-                </form>
-                @if($kasirAktif)
-                    <form class="mt-3" method="post" action="{{ route('admin.transaksi.penugasan.cabut', $transaksi) }}">
-                        @csrf @method('DELETE')<label class="mr-3 text-sm">Alasan pencabutan (opsional)<input class="ml-2 rounded border border-slate-300 p-2" name="alasan_perubahan_penugasan"></label><button class="rounded border border-red-300 px-4 py-2 font-semibold text-red-800" type="submit">Cabut penugasan</button>
-                    </form>
-                @endif
-            </section>
-        @endif
-
         @if(auth()->user()->peran_pengguna === \App\Models\Pengguna::PERAN_KASIR && $transaksi->nomor_pengguna_pembuat !== auth()->id() && ! $kasirAktif)
             <p class="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">Anda hanya memiliki akses lihat untuk hasil pencarian nomor transaksi ini.</p>
         @endif

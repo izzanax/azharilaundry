@@ -1,98 +1,98 @@
-# PRD — Product Requirements Document
-## Azharilaundry
+# PRD — Product Baseline Azharilaundry
+## Acuan kebutuhan berdasarkan website yang saat ini berada di branch `main`
 
-**Versi:** 1.3  
-**Tanggal pembaruan:** 23 November 2026  
-**Status:** baseline kebutuhan produk terbaru; implementasi harus tetap diverifikasi terhadap source code, database, dan hasil pengujian aktual.
+**Versi:** 1.4  
+**Tanggal evaluasi:** 14 Desember 2026  
+**Status:** baseline *as-built* hasil peninjauan source code. Dokumen ini menjelaskan apa yang benar-benar tersedia pada website saat evaluasi, bukan daftar fitur ideal atau janji implementasi.
 
-> Dokumen ini memperbarui PRD v1.2. Keputusan pengguna terbaru mengungguli ketentuan lama yang bertentangan. Kebutuhan produk tidak otomatis menjadi bukti bahwa seluruh fiturnya sudah selesai diimplementasikan.
+**Acuan source:** repository `izzanax/azharilaundry`, branch `main`, commit `7afe9bde17c49f76a0d38079b5a8cc1e1224211b`. Pemeriksaan mencakup route, controller, model, view, schema contract, migration, dan konfigurasi test yang relevan. Source code bukan bukti bahwa seluruh alur telah lulus pengujian runtime/browser pada tanggal evaluasi.
+
+> Aturan membaca dokumen: istilah **TERSEDIA** berarti jalurnya ditemukan pada source website; **TERBATAS** berarti tersedia dengan batas izin/alur; **BELUM TERSEDIA** berarti tidak ditemukan jalur website untuk melakukannya; **BELUM DIUJI** berarti perilaku runtime belum dibuktikan dalam evaluasi ini. Jangan mengubah status menjadi PASS hanya berdasarkan pembacaan kode.
 
 ## 1. Ringkasan produk
 
-Azharilaundry adalah aplikasi web internal untuk operasional satu outlet laundry. Sistem mengelola data pelanggan, transaksi dengan beberapa rincian layanan, pembayaran tunai penuh, proses dan status laundry, estimasi selesai, struk, pembatalan/koreksi yang dapat diaudit, dashboard, dan laporan.
+Azharilaundry adalah aplikasi web internal untuk operasional satu outlet laundry. Website menggunakan tiga role internal: **Kasir/Karyawan**, **Admin**, dan **Owner**. Pelanggan tidak memiliki akun dan tidak login.
 
-Proyek ini dibuat untuk mata kuliah Rekayasa Perangkat Lunak (RPL) dengan metode Rapid Application Development (RAD). Pelanggan tidak memiliki akun login. Pengguna aplikasi hanya terdiri dari tiga role: **Kasir/Karyawan, Admin, dan Owner**.
+Website saat ini menangani:
+- autentikasi dan pembatasan akses berdasarkan role;
+- master layanan dan tarif;
+- pencatatan transaksi dengan satu atau beberapa rincian layanan;
+- penyimpanan snapshot data pelanggan dan layanan pada transaksi;
+- status laundry, estimasi selesai, dan penugasan Kasir;
+- pembayaran tunai penuh, rekonsiliasi pencatatan pembayaran, dan koreksi catatan pembayaran;
+- penerbitan nota untuk status Belum Dibayar maupun Lunas;
+- dashboard, laporan global, dan ekspor CSV untuk Admin/Owner.
 
-## 2. Tujuan dan indikator keberhasilan
+Dokumen ini membedakan alur yang sudah tersedia dari fitur yang masih berupa kebutuhan lama, ide, atau pekerjaan lanjutan. Fitur yang belum mempunyai route/controller/view tidak boleh dijelaskan dalam makalah sebagai fitur website yang telah berjalan.
 
-1. Kasir dapat membuat transaksi yang berisi satu atau beberapa rincian layanan tanpa menghitung total secara manual.
-2. Harga, satuan, subtotal, dan total ditentukan ulang oleh server berdasarkan master layanan dan snapshot transaksi.
-3. Pembayaran tunai penuh tercatat satu kali, dengan uang diterima dan kembalian yang benar.
-4. Struk hanya dapat diterbitkan setelah pembayaran benar-benar tersimpan dan berstatus Lunas.
-5. Status, estimasi, catatan kendala, aktor, dan waktu perubahan dapat ditelusuri.
-6. Transaksi yang selesai tetap dapat ditemukan pada riwayat yang sesuai; transaksi tidak hilang hanya karena keluar dari daftar pekerjaan aktif.
-7. Admin dapat mengelola master layanan, akun Kasir, seluruh transaksi, koreksi, pembatalan, dan laporan.
-8. Owner dapat memantau informasi global secara read-only.
-9. Alur penting dapat diuji dan dijelaskan dalam presentasi, termasuk alasan pemilihan validasi, middleware, query, transaksi database, dan pengujian.
+## 2. Tujuan dan pengguna
 
-## 3. Pengguna dan kebutuhan
+### 2.1 Kasir/Karyawan
+Kasir menggunakan website untuk masuk, membuat transaksi, menerima pembayaran tunai, melihat pekerjaan dalam kewenangannya, memperbarui status laundry dan estimasi sesuai aturan, serta menerbitkan nota untuk transaksi yang boleh ditanganinya.
 
-### 3.1 Kasir/Karyawan
+Batasan saat ini:
+- Kasir hanya dapat membuat transaksi melalui halaman transaksi baru.
+- Kasir hanya mencatat pembayaran normal untuk transaksi yang menjadi kewenangannya.
+- Kasir tidak mengelola master layanan, akun pengguna lain, laporan global, atau ekspor laporan.
+- Kasir dapat mengubah email dan kata sandi miliknya sendiri.
+- Kasir tidak memiliki halaman buku pelanggan, pencarian profil pelanggan, atau pengubahan profil pelanggan.
+- Kasir tidak mempunyai halaman catatan kendala terpisah.
+- Akses detail transaksi selesai tidak sepenuhnya konsisten dengan daftar riwayat selesai di dashboard; lihat daftar gap pada Bagian 10.
 
-Kasir membutuhkan:
-- Login dengan username atau email (email hanya tersedia bila diisi).
-- Mencari/membuat data pelanggan dan membuat transaksi.
-- Memasukkan beberapa rincian layanan dalam satu transaksi.
-- Melihat ringkasan pesanan dan mengonfirmasi sebelum penyimpanan final.
-- Mencatat pembayaran tunai penuh, melihat kembalian, serta mencetak atau mencetak ulang struk.
-- Mengubah status laundry, catatan kendala, dan estimasi untuk transaksi yang memang berada dalam tanggung jawabnya.
-- Melihat pekerjaan aktif yang menjadi kewenangannya.
-- Melihat ringkasan dan riwayat transaksi yang dibuat sendiri atau pernah ditugaskan kepadanya, termasuk pekerjaan yang sudah selesai. Riwayat selesai bersifat read-only.
-- Melihat ringkasan aktivitas pribadi mingguan/bulanan. Kasir **tidak** mendapatkan laporan keuangan global outlet atau ekspor laporan Admin/Owner.
-- Mengganti password sendiri melalui pengaturan akun.
+### 2.2 Admin
+Admin dapat melihat transaksi global, dashboard dan laporan; mengelola master layanan dan akun Kasir; menugaskan/mencabut penugasan Kasir; mengubah status dan estimasi; melakukan rekonsiliasi pembayaran dan koreksi catatan pembayaran; serta menerbitkan nota.
 
-### 3.2 Admin
+Batasan saat ini:
+- Form pengelolaan akun hanya mengelola role Kasir, bukan membuat atau mengubah akun Owner.
+- Koreksi yang tersedia adalah koreksi catatan pembayaran dengan kode pengecualian G1-D3; belum ada editor umum untuk rincian komersial transaksi.
+- Tidak tersedia workflow pembatalan transaksi dan refund tunai.
+- Tidak tersedia halaman audit log terpadu meskipun tabel dan beberapa histori sudah ada.
 
-Admin membutuhkan:
-- Melihat seluruh transaksi, dashboard global, laporan, dan audit log secara read-only untuk audit.
-- Mengelola layanan dan tarif.
-- Membuat, mengubah, mengaktifkan/menonaktifkan, serta mengelola/reset akun Kasir.
-- Menerbitkan kode pemulihan Kasir setelah memverifikasi identitas dan mengisi alasan wajib; penerbitan dicatat ke audit.
-- Saat membuat akun Kasir, Admin mengisi data dan menentukan password sendiri.
-- Melakukan koreksi administratif dan pembatalan dengan alasan wajib serta jejak audit.
-- Melakukan pencatatan susulan pembayaran hanya setelah memeriksa bahwa pembayaran belum tercatat.
-- Tidak mengubah Owner melalui formulir manajemen akun Kasir.
+### 2.3 Owner
+Owner dapat melihat dashboard global, transaksi, master layanan, laporan, dan arsip penerbitan nota secara baca-saja. Owner tidak mempunyai route untuk operasi transaksi, pembayaran, perubahan status, perubahan layanan, atau CRUD akun Kasir.
 
-### 3.3 Owner
+Pengecualian terbatas: Owner dapat menerbitkan kode pemulihan untuk Kasir aktif dari halaman khusus pemulihan. Ini bukan akses manajemen akun umum.
 
-Owner melihat seluruh transaksi, dashboard, laporan, dan audit log secara read-only. Pengecualian terbatas: Owner dapat menerbitkan kode pemulihan untuk Kasir aktif melalui halaman khusus. Ini bukan akses umum untuk melihat atau mengelola akun Kasir. Pembaruan ini tidak mengubah role, status, email, password, atau hak akses Owner lainnya.
+## 3. Lingkup website saat ini
 
-## 4. Ruang lingkup MVP
+### 3.1 Tersedia pada source website
 
-### 4.1 Termasuk
+1. Login dengan username atau email serta kata sandi; tidak ada registrasi publik atau login pelanggan.
+2. Pengelolaan akun Kasir oleh Admin: pembuatan, edit, status aktif/nonaktif, detail, penghapusan terbatas, dan penerbitan kode pemulihan.
+3. Pemulihan Kasir dengan kode sekali pakai; pemulihan Admin/Owner melalui command terminal interaktif.
+4. Profil Kasir untuk mengubah email dan kata sandi sendiri.
+5. Master layanan: daftar/detail; Admin dapat tambah, ubah, aktif/nonaktifkan, serta menghapus layanan yang belum dipakai.
+6. Transaksi multi-rincian dengan hitung ulang server, snapshot nama/satuan/tarif/durasi layanan, nomor otomatis, dan idempotency key.
+7. Data pelanggan wajib diisi pada transaksi; source saat ini membuat satu record pelanggan baru untuk setiap transaksi.
+8. Status laundry, estimasi, histori status, dan penugasan Kasir oleh Admin.
+9. Pembayaran tunai penuh, penyimpanan catatan pembayaran, dan status lunas dalam transaksi database.
+10. Rekonsiliasi pembayaran oleh Admin dan koreksi catatan pembayaran oleh Admin.
+11. Pratinjau, penerbitan, riwayat, dan snapshot nota; jenis nota mengikuti status pembayaran Belum Dibayar atau Lunas.
+12. Dashboard sesuai role; laporan global dengan filter tanggal/status/layanan serta ekspor CSV bagi Admin dan Owner.
+13. Endpoint kesiapan aplikasi `/ready` dan command migration khusus Azharilaundry.
 
-- Login/logout dan autentikasi role-based untuk Kasir, Admin, dan Owner.
-- Tidak ada registrasi publik dan tidak ada akun pelanggan.
-- Manajemen akun Kasir oleh Admin.
-- Pemulihan Kasir dengan kode sekali pakai yang diterbitkan Admin/Owner setelah verifikasi langsung; tidak ada reset password melalui email.
-- Pemulihan darurat Admin/Owner melalui perintah Artisan interaktif pada terminal server.
-- Pengelolaan data pelanggan.
-- Master enam layanan dan tarif.
-- Transaksi dengan satu atau beberapa rincian layanan, nomor otomatis unik, snapshot harga/satuan/durasi, dan total server-side.
-- Confirmation Dialog sebelum transaksi final disimpan.
-- Status laundry dan estimasi selesai berdasarkan hari kalender.
-- Pembayaran tunai penuh, perhitungan kembalian, pencegahan duplikasi pembayaran, dan penanganan hasil penyimpanan yang tidak pasti.
-- Struk browser dan cetak ulang berlabel `SALINAN`.
-- Catatan kendala dan perubahan estimasi dengan histori.
-- Pembatalan dengan alasan dan audit; refund tunai dicatat terpisah hanya jika uang benar-benar dikembalikan.
-- Dashboard Kasir untuk pekerjaan aktif, ringkasan pribadi, dan riwayat selesai.
-- Dashboard dan laporan global Admin/Owner, filter tanggal, print dan ekspor sesuai implementasi yang tersedia.
-- Automated tests dan pemeriksaan UI/browser sesuai ketersediaan environment.
-- Dokumentasi teknis dan buku panduan setelah fitur/UI stabil.
+### 3.2 Tidak termasuk pada website saat evaluasi
 
-### 4.2 Tidak termasuk pada MVP
+Hal-hal berikut **tidak boleh dianggap sebagai fitur website aktif**:
+- pencarian/pemilihan ulang profil pelanggan berdasarkan ID, nama, atau nomor telepon;
+- edit profil pelanggan dari website;
+- peringatan nomor telepon duplikat dengan alasan untuk melanjutkan;
+- catatan kendala/operasional yang dapat ditambahkan dan dilihat melalui UI;
+- halaman audit log terpadu untuk Admin/Owner;
+- koreksi umum nama pelanggan, alamat, rincian layanan, kuantitas, tarif, atau total transaksi;
+- pembatalan transaksi terpisah;
+- pencatatan refund tunai;
+- metrik pembatalan dan refund pada laporan;
+- halaman riwayat selesai Kasir yang seluruh tautannya dijamin dapat dibuka;
+- integrasi printer khusus/SDK, pembayaran elektronik, portal pelanggan, atau notifikasi WhatsApp/SMS otomatis.
 
-- Portal atau login pelanggan.
-- Pembayaran DP/parsial.
-- Transfer, QRIS, payment gateway, integrasi bank, atau e-money.
-- Inventaris, pemasok, biaya operasional, penggajian, atau laporan laba bersih.
-- Multi-outlet dan aplikasi mobile native.
-- WhatsApp/SMS otomatis.
-- Integrasi printer melalui SDK; cetak dilakukan melalui browser.
+Tabel database untuk sebagian konsep tersebut memang ada, tetapi keberadaan tabel saja tidak menjadikan sebuah fitur tersedia di website.
 
-## 5. Layanan, tarif awal, satuan, dan durasi
+## 4. Master layanan awal
 
-| Layanan | Tarif awal | Satuan | Estimasi awal |
+Nilai berikut adalah data inisialisasi awal yang tertulis di command `azharilaundry:inisialisasi-layanan`. Command bersifat interaktif, meminta konfirmasi, dan tidak menimpa layanan bernama sama yang telah ada.
+
+| Layanan | Tarif awal | Satuan | Durasi awal |
 |---|---:|---|---:|
 | Cuci Reguler | Rp7.000 | kg | 2 hari kalender |
 | Cuci Express | Rp12.000 | kg | 1 hari kalender |
@@ -101,151 +101,180 @@ Owner melihat seluruh transaksi, dashboard, laporan, dan audit log secara read-o
 | Cuci Sepatu | Rp35.000 | pasang | 1 hari kalender |
 | Cuci Jemur | Rp10.000 | kg | 2 hari kalender |
 
-Ketentuan:
-- Tarif di atas adalah tarif awal yang disepakati. Admin dapat mengubah master tarif dengan hak akses yang sesuai.
-- Kuantitas wajib bilangan bulat positif. Berat pecahan tidak diterima dan tidak dibulatkan otomatis.
-- Satuan mengikuti layanan: kg atau pasang. `kg` bukan nama layanan dan tidak boleh tampil sebagai pilihan layanan.
-- Satu transaksi dapat memiliki beberapa baris/rincian layanan. Setiap rincian menyimpan layanan, kuantitas, satuan, snapshot tarif, durasi, dan subtotal.
-- Satu transaksi dapat memuat beberapa pasang pada rincian Cuci Sepatu.
-- Perubahan master tarif tidak mengubah snapshot transaksi yang sudah dibuat.
-- Harga, satuan, subtotal, dan total final ditetapkan/validasi ulang oleh server; data preview browser hanya membantu pengguna.
+Tarif dan durasi pada database dapat berubah melalui Admin. Nilai di atas bukan jaminan bahwa nilai database operasional saat ini masih identik; periksa master layanan aktual sebelum menyusun laporan transaksi atau screenshot.
 
-## 6. Persyaratan fungsional
+Ketentuan pada alur transaksi:
+- kuantitas harus bilangan bulat positif;
+- satu transaksi dapat memiliki beberapa rincian layanan;
+- server mengambil ulang layanan aktif dan menentukan harga, satuan, durasi, subtotal, serta total;
+- snapshot rincian menyimpan nama layanan, satuan, jumlah, tarif, durasi, dan subtotal pada saat transaksi.
 
-### 6.1 Akun dan autentikasi
+## 5. Persyaratan fungsional berdasarkan perilaku aktual
 
-- **FR-AUTH-01:** Pengguna login menggunakan username atau email dan password. Username selalu wajib; email boleh kosong.
-- **FR-AUTH-02:** Kredensial salah menghasilkan pesan profesional yang tidak membocorkan informasi akun dan tanpa emoji.
-- **FR-AUTH-03:** Tidak tersedia registrasi mandiri/public registration.
-- **FR-AUTH-04:** Admin membuat akun Kasir dan menentukan password pada formulir pembuatan akun.
-- **FR-AUTH-05:** Password minimal 12 karakter. Validasi panjang juga harus kompatibel dengan bcrypt; input di atas 72 byte ditolak secara aman jika bcrypt digunakan.
-- **FR-AUTH-06:** Password hanya disimpan dalam bentuk hash Laravel. Password baru yang dibuat Kasir tidak dapat dibaca kembali oleh Admin.
-- **FR-AUTH-07:** Kasir dapat mengganti password sendiri melalui pengaturan akun dan tidak wajib menggantinya pada login pertama.
-- **FR-AUTH-08:** Tidak tersedia tautan atau alur reset password mandiri melalui email. Login melalui email yang tersimpan tetap didukung.
-- **FR-AUTH-09:** Email opsional, formatnya divalidasi saat diisi, dan tidak memerlukan verifikasi email untuk pembuatan akun atau login.
-- **FR-AUTH-10:** Admin dapat mengelola akun Kasir (edit/status aktif/reset). Penghapusan permanen hanya boleh bila tidak ada relasi operasional/riwayat yang harus dipertahankan; jika ada, nonaktifkan.
-- **FR-AUTH-11:** Kebijakan pengelolaan akun Owner tidak diubah oleh pembaruan ini. Form manajemen Kasir tidak boleh mengubah role menjadi Owner.
-- **FR-AUTH-12:** Role dan otorisasi diperiksa di server pada setiap aksi sensitif; username unik dan role wajib berupa nilai yang sah.
-- **FR-AUTH-13:** Kasir meminta bantuan Admin secara langsung. Admin, atau Owner melalui halaman pemulihan khusus, dapat menerbitkan kode hanya setelah verifikasi identitas dan mengisi alasan wajib. Owner tidak mendapat akses manajemen akun umum.
-- **FR-AUTH-14:** Kode pemulihan berlaku 15 menit, disimpan sebagai hash, hanya berlaku satu kali untuk Kasir aktif, dan kode baru membatalkan kode sebelumnya. Maksimal lima kode salah; percobaan kelima membatalkan kode. Endpoint diberi rate limit dan pesan gagal tidak membocorkan keberadaan akun.
-- **FR-AUTH-15:** Catatan penerbitan menyimpan aktor, target, waktu, dan alasan; tidak menyimpan kode, hash kode, atau password. Pemulihan Admin/Owner hanya tersedia melalui command Artisan interaktif terminal, dengan prompt password tersembunyi, konfirmasi, validasi 12 karakter dan maksimum 72 byte bcrypt. Command hanya mengubah hash password.
+### 5.1 Akun dan autentikasi
+- Role aplikasi adalah `kasir`, `admin`, dan `owner`.
+- Username wajib dan unik; email boleh kosong dan harus unik jika diisi.
+- Login dapat menggunakan username atau email.
+- Registrasi publik dan akun login pelanggan tidak tersedia.
+- Admin membuat akun Kasir dan memasukkan kata sandi awal. Kata sandi di-hash, minimum 12 karakter, dengan batas 72 byte untuk Bcrypt pada alur yang memeriksanya.
+- Kasir dapat mengubah kata sandi dan email sendiri melalui profil.
+- Tidak ada reset kata sandi melalui email/Password Broker.
+- Kode pemulihan Kasir disimpan sebagai hash, berlaku 15 menit, maksimal lima percobaan salah, dan kode baru membatalkan kode lama. Penerbitan dibatasi rate limit dan mencatat kejadian penerbitan.
+- Owner hanya dapat menerbitkan kode pemulihan melalui halaman khusus.
+- Pemulihan Admin/Owner dilakukan melalui `php artisan azharilaundry:reset-kata-sandi` pada terminal interaktif; password dimasukkan melalui prompt tersembunyi dan konfirmasi.
 
-### 6.2 Pelanggan
+### 5.2 Pelanggan
+- Nama, nomor telepon, dan alamat wajib diisi ketika Kasir membuat transaksi.
+- Nomor telepon pada formulir hanya menerima angka 0–9.
+- Source transaksi saat ini membuat record baru di tabel `pelanggan` untuk setiap transaksi dan menyimpan snapshot nama, telepon, serta alamat di tabel `transaksi`.
+- Tidak ada UI untuk mencari, memilih kembali, atau memperbarui profil pelanggan yang sudah dibuat.
+- Nomor telepon yang sama dapat muncul pada beberapa record pelanggan; website belum memberi peringatan duplikasi.
+- Relasi database `transaksi.nomor_pelanggan` menggunakan index non-unique agar secara struktur satu pelanggan dapat berelasi dengan lebih dari satu transaksi. Perilaku UI saat ini belum memanfaatkan pemakaian ulang profil.
 
-- **FR-CUS-01:** Kasir dapat mencari, membuat, dan memperbarui data pelanggan sesuai hak akses.
-- **FR-CUS-02:** ID pelanggan dibuat otomatis dan unik.
-- **FR-CUS-03:** Nama, nomor telepon, dan alamat wajib untuk transaksi.
-- **FR-CUS-04:** Nomor telepon yang sama pada profil berbeda memunculkan peringatan. Jika pengguna melanjutkan, alasan wajib dicatat sesuai mekanisme audit yang tersedia.
-- **FR-CUS-05:** Sistem tidak menggabungkan profil pelanggan otomatis hanya karena nama atau nomor telepon sama.
-- **FR-CUS-06:** Satu pelanggan boleh memiliki beberapa transaksi yang tetap disimpan sebagai transaksi terpisah.
+### 5.3 Transaksi
+- Transaksi dibuat oleh Kasir.
+- Satu transaksi memuat satu pelanggan dan satu atau beberapa rincian layanan.
+- Format nomor transaksi: `AZH-YYYYMMDD-0001`, tanggal operasional mengikuti Asia/Jakarta.
+- Nomor urutan harian ditangani oleh `penghitung_nomor_transaksi` dan source membatasi urutan sampai 9999 per tanggal.
+- Status awal laundry adalah `diproses`; status awal pembayaran `belum_dibayar`.
+- Estimasi awal mengambil durasi layanan terlama dari seluruh rincian dan menambahkannya sebagai hari kalender.
+- Confirmation Dialog tersedia untuk memeriksa data pelanggan, rincian, jumlah, dan estimasi sebelum submit.
+- Server memvalidasi layanan aktif, menghitung ulang tarif dan total, serta memakai kunci idempotensi untuk mengurangi transaksi duplikat.
+- Harga master yang berubah tidak mengubah snapshot rincian transaksi lama.
+- Daftar transaksi Admin/Owner bersifat global. Kasir melihat transaksi yang dibuat sendiri dan belum diambil atau transaksi yang sedang ditugaskan kepadanya. Pencarian lintas Kasir terbatas pada nomor transaksi lengkap, lima hari kalender Asia/Jakarta terakhir, serta tidak mencakup transaksi yang sudah diambil.
 
-### 6.3 Transaksi
+### 5.4 Status dan estimasi
+- Status laundry utama: `diproses`, `siap_diambil`, `sudah_diambil`.
+- Status pembayaran: `belum_dibayar`, `lunas`.
+- Perubahan status dicatat ke `riwayat_perubahan_status_laundry`.
+- Perubahan satu langkah ke depan tidak mewajibkan alasan; perubahan mundur atau melompati urutan mewajibkan alasan.
+- Status `sudah_diambil` ditolak jika transaksi belum `lunas`.
+- Admin dapat mengubah status dan estimasi. Kasir dapat mengubah status jika pembuat atau pemegang penugasan aktif; Kasir pembuat dapat mengubah estimasi selama estimasi belum terkunci. Perubahan estimasi Admin memerlukan alasan; alasan Kasir bersifat opsional.
+- Penugasan dan pencabutan Kasir dilakukan Admin serta dicatat pada `riwayat_penugasan_transaksi`.
+- Penerbitan nota pertama mengunci estimasi jika sebelumnya belum terkunci.
+- Tidak tersedia form catatan kendala/operasional, walaupun tabel `catatan_operasional` terdapat dalam kontrak database.
+- Source mengisi `waktu_pengambilan` ketika status menjadi `sudah_diambil`; pada perubahan status mundur source yang diperiksa tidak secara eksplisit mengosongkan timestamp tersebut.
 
-- **FR-TXN-01:** Kasir membuat transaksi untuk satu pelanggan dengan satu atau beberapa rincian layanan.
-- **FR-TXN-02:** Nomor transaksi unik; contoh format `AZH-YYYYMMDD-0001`.
-- **FR-TXN-03:** Total final dihitung server-side berdasarkan seluruh rincian dan snapshot tarif.
-- **FR-TXN-04:** Setiap rincian memvalidasi layanan aktif, satuan, kuantitas bilangan bulat positif, tarif snapshot, dan subtotal.
-- **FR-TXN-05:** Status laundry awal `diproses`; status utama hanya `diproses`, `siap_diambil`, dan `sudah_diambil`.
-- **FR-TXN-06:** Estimasi awal ditetapkan dari durasi layanan terlama dan hari kalender, sesuai aturan implementasi yang telah diuji.
-- **FR-TXN-07:** Kasir dapat mencatat kendala dan perubahan estimasi pada transaksi yang boleh ditanganinya; aktor, waktu, dan perubahan perlu dapat ditelusuri.
-- **FR-TXN-08:** Sebelum disimpan, pengguna mendapat ringkasan pesanan dan Confirmation Dialog untuk kembali memeriksa atau mengonfirmasi penyimpanan.
-- **FR-TXN-09:** Pengiriman form berulang/klik ganda tidak boleh membuat transaksi duplikat; mekanisme idempotency/kunci pengiriman digunakan di server.
-- **FR-TXN-10:** Admin dapat melihat seluruh transaksi; Owner dapat melihat seluruh transaksi secara read-only.
+### 5.5 Pembayaran, rekonsiliasi, dan koreksi
+- Pembayaran normal hanya tunai dan harus melunasi seluruh tagihan.
+- Uang diterima harus sama dengan atau lebih besar dari tagihan; kembalian dihitung server.
+- Payment record dan perubahan status menjadi Lunas dilakukan di dalam transaksi database dengan penguncian record dan kunci idempotensi.
+- Status berhasil ditampilkan setelah proses backend selesai; bila hasil transaksi database tidak pasti, source mencoba memeriksa payment record sebelum mengarahkan pengguna.
+- Admin dapat melakukan rekonsiliasi pencatatan pembayaran setelah pemeriksaan, dengan identitas Kasir penerima, Admin pemeriksa, nominal, alasan, hasil, dan referensi idempotensi.
+- Admin dapat mengoreksi catatan pembayaran dengan alasan. Koreksi menandai catatan pembayaran `dikoreksi`, membuat baris `riwayat_koreksi_pembayaran`, dan mengubah status pembayaran transaksi kembali menjadi `belum_dibayar`. Status laundry tidak ikut berubah.
+- Koreksi pembayaran G1-D3 bukan pembatalan transaksi dan bukan refund uang tunai.
+- Tidak ada pembayaran parsial, DP, transfer, QRIS, atau payment gateway.
 
-### 6.4 Pembayaran dan struk
+### 5.6 Nota
+- Nota dapat diterbitkan dalam dua jenis: `belum_dibayar` dan `lunas`, sesuai status pembayaran transaksi ketika preview/terbit.
+- Nota Lunas memerlukan payment record sah dan memuat penerima uang, uang diterima, dan kembalian.
+- Nota Belum Dibayar tidak memuat rincian pembayaran.
+- Nota mencetak nama/ID/telepon pelanggan, nomor dan waktu transaksi, rincian layanan, total, estimasi, dan nama Kasir pembuat. Alamat tidak dicetak.
+- Snapshot nota disimpan pada `penerbitan_nota`. Nomor penerbitan dan penanda `SALINAN` dihitung per jenis nota (`belum_dibayar` atau `lunas`); penerbitan ulang untuk jenis yang sama menggunakan snapshot pertama jenis tersebut.
+- Layout CSS menargetkan kertas 80 mm dan menggunakan dialog cetak browser.
+- Admin dapat menerbitkan nota. Kasir dapat menerbitkan nota jika transaksi dibuat olehnya dan belum diambil atau sedang ditugaskan aktif kepadanya. Owner tidak menerbitkan nota baru; Owner dapat melihat arsip/snapshot nota yang sudah ada sesuai akses transaksi.
+- Nota pertama mengunci estimasi selesai. Nota bukan bukti bahwa printer fisik telah diuji.
 
-- **FR-PAY-01:** Pembayaran MVP hanya tunai dan harus melunasi seluruh tagihan; tidak ada DP atau pembayaran parsial.
-- **FR-PAY-02:** Status pembayaran hanya `belum_dibayar` atau `lunas`.
-- **FR-PAY-03:** Uang diterima harus sama dengan atau lebih besar dari tagihan; kembalian dihitung server.
-- **FR-PAY-04:** Payment record dan perubahan status pembayaran disimpan atomik dan terlindungi dari duplikasi.
-- **FR-PAY-05:** Status `lunas` hanya ditampilkan setelah backend mengonfirmasi penyimpanan berhasil.
-- **FR-PAY-06:** Transaksi tidak boleh berubah menjadi `sudah_diambil` sebelum berstatus `lunas`.
-- **FR-PAY-07:** Pembayaran dapat dilakukan saat penyerahan awal atau ketika laundry selesai/diambil, sesuai alur operasional.
-- **FR-REC-01:** Struk dapat diterbitkan hanya setelah pembayaran berhasil tercatat dan transaksi `lunas`.
-- **FR-REC-02:** Struk berisi ID/nama/telepon pelanggan, nomor dan tanggal transaksi, seluruh rincian layanan, kuantitas/satuan, tarif, total, nama Kasir, uang diterima, dan kembalian.
-- **FR-REC-03:** Alamat pelanggan tidak dicetak.
-- **FR-REC-04:** Layout cetak browser menargetkan thermal 80 mm; dukungan format lain tetap perlu diperiksa pada template dan printer aktual.
-- **FR-REC-05:** Cetak ulang diberi label `SALINAN`.
+### 5.7 Dashboard dan laporan
+- Kasir melihat dashboard pekerjaan dalam kewenangannya, ringkasan pribadi, ringkasan selesai mingguan/bulanan, dan daftar hingga delapan transaksi selesai yang dibuat atau pernah ditugaskan kepadanya.
+- Definisi transaksi selesai pada ringkasan Kasir adalah status laundry `sudah_diambil` dan pembayaran `lunas`; tanggal selesainya diambil dari histori perubahan status ke `sudah_diambil`.
+- Ringkasan harian/bulanan transaksi memakai waktu transaksi; ringkasan pembayaran memakai waktu penerimaan uang pada payment record sah efektif. Batas tanggal lokal dikonversi dari Asia/Jakarta ke UTC.
+- Ringkasan pekerjaan aktif, ringkasan keseluruhan riwayat Kasir, dan ringkasan periode menggunakan cakupan yang berbeda sebagaimana diimplementasikan di `DashboardController`. Lihat gap akses detail riwayat di Bagian 10.
+- Admin dan Owner melihat dashboard serta laporan global. Owner hanya membaca.
+- Laporan dapat difilter berdasarkan tanggal transaksi, status laundry, status pembayaran, dan layanan.
+- Ringkasan laporan menampilkan jumlah transaksi unik, total tagihan transaksi, dan pembayaran sah efektif. Kembalian tidak dihitung sebagai pembayaran efektif.
+- Filter layanan menampilkan jumlah/subtotal rincian yang cocok secara terpisah dari total tagihan transaksi penuh.
+- CSV mengikuti filter, memakai UTF-8 BOM, dan mengamankan nilai teks dari formula injection. Nomor telepon pelanggan tidak disertakan.
+- Website tidak menampilkan metrik pembatalan/refund dan tidak menghitung laba bersih.
 
-### 6.5 Status laundry, koreksi, pembatalan, dan audit
+## 6. Persyaratan nonfungsional yang dapat ditelusuri pada source
+- Otorisasi role dan validasi dilakukan di backend; menyembunyikan tombol bukan satu-satunya perlindungan.
+- Password disimpan dalam bentuk hash; field sensitif tidak ditampilkan pada output model.
+- Route web memakai perlindungan CSRF bawaan Laravel; login, penerbitan/pemakaian kode pemulihan memiliki pembatasan request.
+- Nilai transaksi dihitung server-side, snapshot historis dipertahankan, dan proses pembayaran/status memakai transaksi database.
+- UI menggunakan Blade, tema putih-biru, Bahasa Indonesia, label input, pesan validasi, confirmation dialog, serta dukungan `prefers-reduced-motion` pada halaman nota.
+- Aplikasi menggunakan satu outlet dan tidak memuat fungsi inventory, payroll, pengeluaran, laba bersih, atau multi-outlet.
+- Automated test disiapkan dengan environment SQLite `:memory:`; hasil SQLite tidak otomatis membuktikan locking, generated columns, dan konkurensi pada MySQL.
 
-- **FR-OPS-01:** Alur normal: `diproses` → `siap_diambil` → `sudah_diambil`.
-- **FR-OPS-02:** Perubahan status menyimpan status sebelumnya/sesudahnya, pengguna pengubah, waktu, dan alasan/catatan jika diwajibkan.
-- **FR-OPS-03:** Owner read-only dan tidak boleh mengubah status atau data operasional.
-- **FR-OPS-04:** Kasir hanya boleh mengubah status/estimasi/catatan sesuai transaksi dalam kewenangan tugasnya.
-- **FR-OPS-05:** Setelah lunas, Kasir tidak boleh mengubah data komersial atau riwayat pembayaran. Koreksi komersial transaksi lunas hanya oleh Admin dengan alasan dan audit.
-- **FR-CAN-01:** Pembatalan adalah tindakan Admin terpisah dari tiga status laundry; bukan status utama dan bukan hard-delete.
-- **FR-CAN-02:** Pembatalan mensyaratkan alasan dan menyimpan jejak audit.
-- **FR-CAN-03:** Payment record historis tidak dihapus saat pembatalan.
-- **FR-CAN-04:** Refund tunai dicatat sebagai kejadian terpisah hanya jika uang benar-benar dikembalikan.
-- **FR-CAN-05:** Pembatalan normal tidak dilakukan setelah `sudah_diambil`; penanganan pengecualian harus menjadi koreksi khusus yang diaudit.
-- **FR-AUD-01:** Admin dan Owner dapat melihat audit log secara read-only; Kasir tidak memiliki akses ke audit log administratif.
+## 7. Kriteria pemeriksaan website
 
-### 6.6 Dashboard dan laporan
+Pemeriksaan berikut menjadi kriteria untuk QA selanjutnya. Statusnya tidak otomatis PASS hanya karena ada route/controller.
 
-- **FR-DASH-01:** Dashboard menampilkan informasi sesuai role dan cakupan kewenangan.
-- **FR-DASH-02:** Kasir memiliki pemisahan pekerjaan aktif dan riwayat selesai; pekerjaan selesai tidak boleh terlihat seperti data hilang.
-- **FR-DASH-03:** Cakupan riwayat pribadi Kasir meliputi transaksi yang dibuat sendiri atau pernah ditugaskan kepadanya. Riwayat selesai bersifat read-only.
-- **FR-DASH-04:** Pesanan selesai pada ringkasan kinerja Kasir berarti transaksi berstatus `sudah_diambil` dan `lunas`.
-- **FR-DASH-05:** Periode mingguan/bulanan pesanan selesai mengikuti waktu perubahan status menjadi `sudah_diambil` pada riwayat status, ditampilkan menurut zona waktu Asia/Jakarta.
-- **FR-DASH-06:** Ringkasan hari/bulan transaksi dibuat menggunakan waktu transaksi; ringkasan pembayaran menggunakan waktu penerimaan uang. Label pada UI harus membedakan kedua basis tanggal tersebut.
-- **FR-DASH-07:** Ringkasan Kasir hanya dalam cakupan transaksi yang dibuat atau pernah ditugaskan kepadanya; tidak membuka laporan global outlet.
-- **FR-REP-01:** Admin dan Owner melihat laporan global dengan filter tanggal/status/layanan sesuai fitur yang tersedia.
-- **FR-REP-02:** Laporan memisahkan total tagihan, pembayaran sah efektif, pembatalan, dan refund. Kembalian tidak dihitung sebagai pendapatan/pembayaran efektif.
-- **FR-REP-03:** Transaksi tidak boleh terhitung ganda hanya karena memiliki beberapa rincian layanan.
-- **FR-REP-04:** Laporan dapat dicetak dan diekspor sesuai implementasi serta hak akses.
-- **FR-REP-05:** Angka penerimaan/tagihan tidak boleh disebut laba bersih karena MVP tidak mencatat biaya operasional.
+| Area | Kriteria perilaku yang diperiksa |
+|---|---|
+| Autentikasi | Login username/email, akun nonaktif ditolak, role tidak dapat dipalsukan dari browser, reset email tidak tersedia. |
+| Akun | Admin hanya mengelola Kasir; Owner hanya recovery khusus; password di-hash. |
+| Layanan | Kasir hanya melihat layanan aktif; Admin dapat kelola; layanan terpakai tidak dapat dihapus. |
+| Transaksi | Multi-rincian, nomor unik, server-side total, snapshot, idempotensi, Confirmation Dialog. |
+| Pembayaran | Hanya tunai penuh; kurang ditolak; kembalian benar; idempotensi lintas transaksi diverifikasi. |
+| Status | Status diizinkan, alasan untuk mundur/lompat, pengambilan hanya setelah Lunas. |
+| Penugasan | Hanya Admin yang menetapkan/mencabut; histori tetap tersimpan. |
+| Nota | Nota belum dibayar dan lunas; pembayaran hanya tampil pada nota lunas; cetak ulang SALINAN; akses tiap role. |
+| Laporan | Tanggal Asia/Jakarta, filter status/layanan, transaksi tidak terhitung ganda, CSV konsisten dan aman. |
+| Dashboard | Cakupan aktif, histori, ringkasan periode dan link detail selesai konsisten terhadap izin Kasir. |
 
-## 7. Persyaratan nonfungsional
+## 8. Batasan klaim akademik
 
-- **NFR-SEC-01:** Validasi dan otorisasi server-side pada seluruh aksi sensitif.
-- **NFR-SEC-02:** Password di-hash; password, token, dan secret tidak dicatat sebagai teks biasa.
-- **NFR-SEC-03:** Gunakan perlindungan CSRF, escaping output, rate limit, session regeneration, dan validasi sesuai mekanisme Laravel.
-- **NFR-DATA-01:** Nominal Rupiah disimpan sebagai integer; snapshot transaksi historis dipertahankan.
-- **NFR-DATA-02:** Pembayaran, perubahan status, pembatalan, dan koreksi menggunakan transaksi/constraint database yang sesuai.
-- **NFR-UX-01:** Antarmuka profesional putih-biru, responsif, kontras jelas, dan berbahasa Indonesia konsisten.
-- **NFR-UX-02:** Loading, success, error, disabled, empty state, dan konfirmasi harus jelas; UI tidak menggunakan emoji.
-- **NFR-UX-03:** Form dapat digunakan dengan keyboard dan mendukung `prefers-reduced-motion`.
-- **NFR-MAINT-01:** Kode mudah dibaca dan dijelaskan dalam presentasi; hindari abstraksi/dependency tanpa manfaat terukur.
-- **NFR-TEST-01:** Role, multi-rincian, pembayaran, idempotency, status, laporan, dan riwayat perlu diuji.
+Untuk makalah, presentasi, dan buku panduan:
+- Sebutkan website sebagai sistem internal satu outlet dengan tiga role.
+- Jangan menyatakan ada customer management/search, catatan kendala, audit log viewer, pembatalan/refund, koreksi komersial umum, atau laporan refund.
+- Jangan menyatakan nota hanya tersedia setelah Lunas; source menyediakan nota Belum Dibayar dan Lunas.
+- Jangan menyebut penerimaan/tagihan sebagai laba bersih.
+- Jangan menyatakan pengujian browser nyata, MySQL concurrency, printer fisik, email/SMTP, atau deployment berhasil tanpa bukti pengujian yang terdokumentasi.
+- Diagram harus merepresentasikan source dan schema yang disepakati, bukan fitur backlog.
 
-## 8. Kriteria penerimaan utama
+## 9. Status verifikasi evaluasi 14 Desember 2026
 
-1. Username wajib dan unik; email boleh kosong; tidak ada registrasi publik.
-2. Admin membuat akun Kasir dengan password yang diisi Admin; Kasir dapat menggantinya sendiri dan tidak dipaksa mengganti saat login pertama.
-3. Password tidak pernah disimpan/ditampilkan ulang dalam bentuk teks biasa. Tidak ada endpoint reset email; file dan catatan migration historis `token_reset_kata_sandi` dipertahankan, tetapi forward migration resmi menghapus tabel yang tidak digunakan oleh alur aktif.
-4. Kode Kasir tercatat aman, sekali pakai, maksimal lima percobaan salah, kedaluwarsa setelah 15 menit, dan tidak dapat dipakai untuk akun nonaktif.
-5. Dua transaksi untuk pelanggan sama tetap menjadi record terpisah; sistem tidak menggabungkan otomatis.
-6. Satu transaksi dapat memiliki lebih dari satu rincian layanan; semua subtotal dan total cocok dengan perhitungan server.
-7. Nama layanan tampil di dropdown; satuan dan harga tampil sebagai atribut informasi, bukan sebagai nama pilihan layanan.
-8. Confirmation Dialog ditampilkan sebelum penyimpanan final; Cancel tidak menyimpan transaksi, Confirm menyimpan tepat satu transaksi.
-9. Request ganda tidak membuat transaksi atau pembayaran ganda.
-10. Pembayaran kurang ditolak; uang pas menghasilkan kembalian nol; uang lebih menghasilkan kembalian tepat.
-11. Struk tidak dapat dicetak sebelum Lunas dan tersimpan.
-12. Status `sudah_diambil` ditolak bila belum Lunas.
-13. Pembatalan tidak menghapus transaksi/payment history; refund hanya dicatat jika uang benar-benar kembali.
-14. Kasir dapat menemukan pekerjaan aktif dan riwayat selesai dalam cakupan sendiri/penugasan; Owner tetap read-only.
-15. Admin dan Owner memperoleh angka laporan global yang konsisten; transaksi multi-rincian tetap dihitung sebagai satu transaksi.
-16. Ringkasan periode Kasir mencakup cakupan tanggung jawab yang sama dengan ringkasan pribadi dan riwayat yang dimaksud, dengan basis tanggal yang dijelaskan.
+Evaluasi ini adalah inspeksi source di GitHub, bukan sesi menjalankan website atau database pengguna.
 
-## 9. Status implementasi yang diketahui per 23 November 2026
+| Bukti | Status dalam evaluasi ini |
+|---|---|
+| Route, controller, model, view yang disebut dalam dokumen | Diperiksa pada source branch `main`. |
+| Kontrak 17 tabel domain, kolom, primary key, foreign key, dan indeks yang dinyatakan source | Diperiksa pada `AzharilaundrySchemaContract`; bukan verifikasi ulang isi MySQL lokal saat evaluasi. |
+| Nilai inisialisasi awal enam layanan | Diperiksa pada command `azharilaundry:inisialisasi-layanan`; bukan konfirmasi harga database aktif saat ini. |
+| Versi environment lokal | Mengacu pada output terminal yang sebelumnya dilaporkan pengguna; tidak dieksekusi ulang pada evaluasi ini. |
+| PHPUnit/Feature Test | **BELUM DIJALANKAN** dalam evaluasi ini. |
+| Browser nyata/JavaScript console | **BELUM DIUJI** dalam evaluasi ini. |
+| MySQL locking/concurrency | **BELUM DIUJI** dalam evaluasi ini. |
+| Printer fisik 80 mm | **BELUM DIUJI** dalam evaluasi ini. |
 
-Status berikut berasal dari laporan pengujian/hasil kerja yang disampaikan dari workspace proyek; belum merupakan audit independen atas seluruh source code.
+Angka 123 test / 693 assertion yang tercantum pada dokumen versi lama adalah laporan historis per 23 November 2026 dan bukan hasil test terkini. Angka tersebut tidak digunakan sebagai klaim kelulusan versi website yang dievaluasi sekarang.
 
-| Area | Status laporan | Catatan/limitasi |
-|---|---|---|
-| M1 Autentikasi | PASS pada pengujian terisolasi | Alur pengelolaan akun Kasir terbaru masih perlu diselaraskan dengan kebijakan password yang dipilih Admin; kode lama pernah bergantung pada `wajib_ganti_kata_sandi`. |
-| M2 Katalog layanan | PASS | Admin mengubah master layanan; Kasir/Owner hanya melihat. |
-| M3 Pelanggan/transaksi | PASS dengan catatan | Multi-rincian, snapshot, nomor transaksi, idempotency diuji di SQLite; konkurensi MySQL belum diuji langsung. |
-| M4 Pembayaran | PASS dengan catatan | Cash-only, idempotency, rekonsiliasi diuji di SQLite; skenario commit ambigu/konkurensi MySQL belum diuji langsung. |
-| M5 Status/penugasan | PASS dengan catatan | Status, alasan transisi, pembatasan tugas diuji di SQLite; locking MySQL belum diverifikasi. |
-| M6 Struk/cetak | PASS dengan catatan | Tes terisolasi lulus; printer fisik dan browser nyata belum diverifikasi menyeluruh. |
-| M7 Dashboard/laporan | PASS otomatis dengan catatan | Tes terakhir yang dilaporkan: 123 test, 693 assertion; pemeriksaan terbaru menemukan ketidakkonsistenan cakupan query dashboard Kasir yang masih perlu QC/perbaikan. |
-| M8 | Belum dimulai | Jangan menganggap sudah diimplementasikan. |
+## 10. Daftar gap dan risiko yang diketahui
 
-Bug/risiko yang masih tercatat:
-- Pada `DashboardController`, sebagian ringkasan periode Kasir masih memakai cakupan pekerjaan aktif (`$cakupan`), sedangkan riwayat pribadi memakai cakupan semua transaksi yang dibuat/pernah ditugaskan (`$cakupanKasirSemua`). Hal ini dapat membuat transaksi selesai tidak masuk ringkasan hari/bulan dan kartu `Sudah ditangani` tidak konsisten. Perlu perbaikan terarah dan test regresi.
-- Pengujian SQLite bukan bukti penuh perilaku locking, generated columns, dan konkurensi MySQL 8.0.30.
-- Browser nyata, JavaScript console, serta printer fisik belum seluruhnya diuji; beberapa tes UI memakai DOM harness.
-- Pembuatan akun Kasir pernah terblokir oleh ketergantungan pada kolom `wajib_ganti_kata_sandi` yang tidak ada di database. Kebijakan saat ini tidak memerlukan kolom tersebut; kode perlu dibersihkan tanpa menjalankan migration itu.
+Daftar ini adalah keterbatasan/ketidaksesuaian source saat evaluasi; bukan fitur yang diklaim sudah selesai.
 
+| ID | Prioritas | Temuan pada website saat evaluasi | Dampak |
+|---|---|---|---|
+| GAP-01 | Tinggi | Dashboard Kasir menampilkan link untuk transaksi selesai yang dibuat/pernah ditugaskan. Namun detail membatasi Kasir pada transaksi buatan sendiri yang belum diambil atau penugasan aktif; transaksi selesai yang hanya dibuat/dulu pernah ditugaskan dapat menghasilkan 403. | Riwayat tampak tersedia tetapi detailnya tidak dapat dibuka. |
+| GAP-02 | Tinggi | Pada pembayaran normal, pencarian idempotency key yang sudah ada di dalam transaksi langsung mengembalikan payment record tanpa terlebih dahulu memastikan record itu milik transaksi yang sedang diminta. Validasi relasi transaksi tersedia pada jalur hasil belum pasti/duplikasi, bukan pada early-return tersebut. | Kunci yang dipakai ulang lintas transaksi berpotensi diarahkan ke halaman pembayaran transaksi lain; perlu pengujian dan perbaikan terarah. |
+| GAP-03 | Tinggi | Endpoint rekonsiliasi memvalidasi ID penerima uang hanya dengan aturan `exists:pengguna`; tidak memvalidasi ulang bahwa target adalah Kasir aktif. Dropdown membatasi pilihan pada Kasir aktif, tetapi request browser dapat dimanipulasi. | Integritas identitas penerima uang belum ditegakkan sepenuhnya di server. |
+| GAP-04 | Sedang | Form rekonsiliasi tidak meminta waktu uang sebenarnya diterima. Pada pembuatan pembayaran susulan, source mengisi waktu penerimaan dan waktu penerimaan sebenarnya dengan waktu saat rekonsiliasi dibuat. | Waktu historis penerimaan uang dapat berbeda dari waktu nyata uang diterima. |
+| GAP-05 | Sedang | Perubahan status mundur dari `sudah_diambil` tidak secara eksplisit mengosongkan `waktu_pengambilan`. | Timestamp pengambilan dapat tidak selaras dengan status terbaru. |
+| GAP-06 | Sedang | Setiap transaksi baru membuat record pelanggan baru. Tidak ada customer search/edit/duplicate phone warning di website. | Profil pelanggan berulang; perubahan data pelanggan tidak dapat dilakukan dari UI pelanggan. |
+| GAP-07 | Sedang | `catatan_operasional` dan `riwayat_perubahan_data_pelanggan` ada dalam kontrak schema, tetapi tidak ditemukan alur website untuk menulis/mengelolanya. | Kebutuhan catatan kendala dan histori edit pelanggan belum berjalan di UI. |
+| GAP-08 | Sedang | `catatan_aktivitas_pengguna` ditulis untuk penerbitan kode pemulihan Kasir; tidak ada halaman audit log umum untuk Admin/Owner dan tidak semua aksi operasional dicatat ke satu log terpadu. | Pemantauan audit tidak seluas yang pernah tertulis di dokumen lama. |
+| GAP-09 | Sedang | Tidak ditemukan route/controller/view pembatalan transaksi, refund tunai, atau koreksi umum data komersial transaksi. | Operasi tersebut tidak dapat diklaim sebagai fitur website saat ini. |
+| GAP-10 | Rendah | Rekonsiliasi/koreksi pembayaran mempunyai histori tersendiri, tetapi bukan audit log terpadu. Koreksi G1-D3 dapat membuat kombinasi `sudah_diambil` dan `belum_dibayar`; UI detail memberi peringatan. | Pengecualian pembayaran bukan alur pengambilan normal. |
+| GAP-11 | Tinggi | Pemeriksaan izin pada endpoint perubahan status menggunakan pembuat transaksi atau penugasan aktif tanpa guard khusus yang menolak transaksi yang sudah diambil. Endpoint estimasi untuk Kasir juga memeriksa pembuat dan estimasi terkunci, tetapi tidak status selesai. Detail transaksi Kasir umumnya menolak akses setelah diambil, sehingga hak baca dan hak tulis tidak konsisten. | Request langsung ke endpoint berpotensi mengubah status/estimasi transaksi selesai; perlu keputusan kebijakan dan regression test. |
+
+Sebelum mengubah perilaku pada GAP-01 sampai GAP-05 dan GAP-11, lakukan review source dan test terarah terlebih dahulu. Jangan mengubah schema atau database operasional sebagai bagian dari penulisan dokumentasi ini.
+
+## 11. Pekerjaan lanjutan yang belum menjadi fitur aktif
+
+Fitur berikut hanya boleh masuk scope implementasi setelah keputusan pengguna dan analisis dampak:
+- penyempurnaan akses detail riwayat selesai Kasir;
+- penguatan idempotency pembayaran dan validasi role penerima rekonsiliasi;
+- pencatatan waktu penerimaan sebenarnya pada rekonsiliasi;
+- konsistensi timestamp pengambilan saat status dikoreksi;
+- pencarian/pemakaian ulang/edit profil pelanggan;
+- catatan operasional;
+- halaman audit log terpadu;
+- pembatalan transaksi, refund tunai, dan metrik laporan terkait;
+- koreksi data komersial transaksi melalui workflow Admin.
+
+Daftar ini bukan pernyataan bahwa fitur tersebut sudah disetujui untuk dibuat atau sudah tersedia.
+
+## 12. Metodologi akademik
+
+Metode pengembangan yang digunakan dalam proyek adalah Rapid Application Development (RAD). Tahapan pada makalah harus menjelaskan aktivitas yang benar-benar dilakukan: perencanaan kebutuhan, desain/workshop, konstruksi dan revisi, serta cutover/penerimaan. Jangan menuliskan uji penerimaan, deployment, atau tahap yang belum dilakukan sebagai kegiatan yang telah selesai.

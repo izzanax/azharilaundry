@@ -128,6 +128,7 @@ Sebelum menyatakan gap berikut sudah selesai, buka source terbaru dan tambahkan 
 5. **Timestamp pengambilan:** perubahan status mundur dari `sudah_diambil` tidak secara eksplisit mengosongkan `waktu_pengambilan`.
 6. **Pelanggan/catatan/audit:** tabel tertentu ada, tetapi alur UI terkait belum tersedia.
 7. **Pembatalan/refund/commercial correction:** belum ditemukan route/workflow aktif; jangan menyamakan koreksi pembayaran dengan proses ini.
+8. **Konsistensi hak baca/tulis transaksi selesai:** endpoint status dan estimasi Kasir tidak mempunyai guard status selesai yang sama dengan pembatasan route detail. Periksa lagi sebelum mengubah otorisasi atau menyatakan gap tertutup.
 
 Gunakan daftar gap dari PRD/SYSTEM_DESIGN terbaru sebagai daftar pemeriksaan. Jika sudah diperbaiki di commit berikutnya, perbarui daftar berdasarkan diff dan test terbaru, bukan berdasarkan ingatan.
 

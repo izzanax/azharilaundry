@@ -170,7 +170,7 @@ Ketentuan pada alur transaksi:
 - Nota Lunas memerlukan payment record sah dan memuat penerima uang, uang diterima, dan kembalian.
 - Nota Belum Dibayar tidak memuat rincian pembayaran.
 - Nota mencetak nama/ID/telepon pelanggan, nomor dan waktu transaksi, rincian layanan, total, estimasi, dan nama Kasir pembuat. Alamat tidak dicetak.
-- Snapshot nota disimpan pada `penerbitan_nota`. Cetak/penerbitan ulang menggunakan snapshot pertama dan ditandai `SALINAN`.
+- Snapshot nota disimpan pada `penerbitan_nota`. Nomor penerbitan dan penanda `SALINAN` dihitung per jenis nota (`belum_dibayar` atau `lunas`); penerbitan ulang untuk jenis yang sama menggunakan snapshot pertama jenis tersebut.
 - Layout CSS menargetkan kertas 80 mm dan menggunakan dialog cetak browser.
 - Admin dapat menerbitkan nota. Kasir dapat menerbitkan nota jika transaksi dibuat olehnya dan belum diambil atau sedang ditugaskan aktif kepadanya. Owner tidak menerbitkan nota baru; Owner dapat melihat arsip/snapshot nota yang sudah ada sesuai akses transaksi.
 - Nota pertama mengunci estimasi selesai. Nota bukan bukti bahwa printer fisik telah diuji.

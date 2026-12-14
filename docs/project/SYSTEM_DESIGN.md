@@ -71,9 +71,9 @@ Semua route aplikasi setelah login berada dalam kelompok middleware `auth`, `aut
 - `GET /transaksi`, `GET /transaksi/nomor/{kode}`: daftar dan detail transaksi bagi ketiga role dengan otorisasi tambahan.
 - `GET /transaksi/nomor/{kode}/nota/preview`, `POST .../nota/terbitkan`, `GET .../nota`, `GET .../nota/riwayat/{penerbitan}`: nota, riwayat penerbitan, dan snapshot. Role yang dapat menerbitkan lebih sempit daripada role yang dapat membaca arsip.
 - `PATCH /transaksi/{transaksi}/status`, `PATCH .../estimasi`: Kasir/Admin.
-- `GET/POST /transaksi/buat` dan `GET /transaksi/{transaksi}/selesai`: alur transaksi Kasir.
+- `GET /transaksi/buat`, `POST /transaksi`, dan `GET /transaksi/{transaksi}/selesai`: formulir, penyimpanan, serta halaman selesai transaksi oleh Kasir.
 - `GET/POST /transaksi/{transaksi}/pembayaran`, `GET /pembayaran/{pembayaran}/berhasil`: pembayaran normal Kasir.
-- `GET/POST /laporan` dan `GET /laporan/transaksi.csv`: Admin/Owner.
+- `GET /laporan` dan `GET /laporan/transaksi.csv`: halaman laporan serta ekspor CSV bagi Admin/Owner.
 - `GET/POST/PUT/PATCH/DELETE /admin/layanan...`: pengelolaan layanan oleh Admin.
 - `GET/POST/PUT/PATCH/DELETE /admin/pengguna...`: pengelolaan akun Kasir oleh Admin.
 - `PUT/DELETE /admin/transaksi/{transaksi}/penugasan`: Admin menetapkan atau mencabut penugasan.
@@ -193,12 +193,12 @@ Pada `PembayaranController::simpan`, bila UUID sudah ditemukan dalam transaksi d
 2. Nilai valid saat terbit adalah `belum_dibayar` atau `lunas`; controller memastikan status tidak berubah antara preview dan penerbitan.
 3. Nota `lunas` memerlukan payment record sah dan menampilkan identitas penerima uang, uang diterima, serta kembalian.
 4. Nota `belum_dibayar` menampilkan status belum dibayar dan tidak mempunyai data pembayaran.
-5. Snapshot penerbitan pertama disimpan ke `penerbitan_nota.data_nota_pada_saat_penerbitan`. Penerbitan berikutnya menggunakan snapshot asli, nomor terbitan bertambah, dan penanda salinan menjadi benar.
+5. Snapshot penerbitan pertama untuk setiap jenis nota disimpan ke `penerbitan_nota.data_nota_pada_saat_penerbitan`. Penerbitan ulang untuk jenis yang sama menggunakan snapshot pertama jenis tersebut, nomor terbitan bertambah, dan penanda salinan menjadi benar. Urutan/penanda terbitan dihitung terpisah untuk jenis `belum_dibayar` dan `lunas`.
 6. Snapshot mencakup identitas pelanggan, informasi transaksi, rincian layanan, total, estimasi, Kasir pembuat, jenis nota, dan pembayaran bila lunas.
 7. Alamat pelanggan tidak dicetak.
 8. CSS nota menetapkan lebar 80 mm dan memanggil `window.print()` setelah penerbitan. Ini tetap menggunakan fasilitas cetak browser; printer fisik belum dianggap teruji.
 9. Penerbitan nota pertama mengisi `estimasi_dikunci_pada` bila belum ada nilai, termasuk saat jenis nota Belum Dibayar.
-10. Admin dapat menerbitkan nota untuk semua transaksi. Kasir harus pembuat transaksi yang belum diambil atau memiliki penugasan aktif. Owner tidak dapat menerbitkan nota baru, tetapi dapat melihat histori/snapshot nota yang sudah ada sesuai otorisasi pembacaan transaksi.
+10. Admin dapat menerbitkan nota untuk semua transaksi. Kasir harus pembuat transaksi yang belum diambil atau memiliki penugasan aktif. Owner tidak dapat menerbitkan nota baru, tetapi dapat melihat histori/snapshot nota yang sudah ada. Karena urutan penerbitan terpisah menurut jenis, transaksi dapat mempunyai nota asli Belum Dibayar dan nota asli Lunas pada waktu yang berbeda.
 
 ## 9. Status, penugasan, dan estimasi
 

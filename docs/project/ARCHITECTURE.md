@@ -229,7 +229,7 @@ Pembayaran normal dikunci pada transaksi dan disimpan bersama perubahan status L
 ### 7.4 Nota
 `routes/web.php → NotaController → Transaksi + RincianTransaksi + Pembayaran + PenerbitanNota → resources/views/nota/cetak.blade.php`
 
-Controller mengunci transaksi saat penerbitan, memverifikasi jenis nota terhadap status pembayaran, menyimpan snapshot penerbitan, dan memakai snapshot asli pada cetak ulang.
+Controller mengunci transaksi saat penerbitan, memverifikasi jenis nota terhadap status pembayaran, dan menyimpan snapshot per jenis nota. Nomor terbitan serta penanda `SALINAN` dihitung per jenis; cetak ulang jenis yang sama memakai snapshot pertama jenis tersebut.
 
 ### 7.5 Dashboard dan laporan
 `DashboardController` membuat cakupan kerja aktif dan cakupan riwayat Kasir secara terpisah. `LaporanController` membentuk query global untuk Admin/Owner dan ekspor CSV. Filter layanan bekerja pada rincian, sedangkan total transaksi dan pembayaran dihitung pada level transaksi/payment agar tidak terduplikasi.

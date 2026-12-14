@@ -54,7 +54,7 @@ Pemisahan state:
 1. Daftar kerja Kasir mencakup transaksi yang dibuat olehnya dan belum berstatus `sudah_diambil`, serta transaksi yang sedang memiliki penugasan aktif kepadanya.
 2. Pencarian transaksi lintas Kasir menggunakan nomor transaksi lengkap, dibatasi lima hari kalender Asia/Jakarta terakhir, dan tidak mencakup transaksi `sudah_diambil`.
 3. Detail transaksi bagi Kasir diizinkan jika ia pembuat dan transaksi belum diambil, atau ia memiliki penugasan aktif. Ada fallback untuk nomor persis pada rentang lima hari jika status belum diambil.
-4. Dashboard menampilkan tabel riwayat selesai untuk transaksi yang dibuat atau pernah ditugaskan kepada Kasir, tetapi route detail tidak selalu memberi akses kepada Kasir setelah transaksi selesai. Ini ketidaksesuaian source yang tercatat pada Bagian 11.
+4. Dashboard menampilkan tabel riwayat selesai untuk transaksi yang dibuat atau pernah ditugaskan kepada Kasir, tetapi route detail tidak selalu memberi akses kepada Kasir setelah transaksi selesai. Selain itu, endpoint PATCH status/estimasi mempunyai pemeriksaan izin tersendiri yang tidak selalu menolak transaksi selesai. Hak baca dan hak tulis karena itu belum konsisten; lihat GAP-01 dan GAP-11.
 
 ## 3. Route web dan middleware
 
@@ -208,6 +208,7 @@ Pada `PembayaranController::simpan`, bila UUID sudah ditemukan dalam transaksi d
 - Source mengizinkan perpindahan status lain, namun perpindahan mundur atau melompati lebih dari satu langkah membutuhkan alasan.
 - Transaksi tidak dapat menjadi `sudah_diambil` jika belum `lunas`.
 - Perubahan disimpan ke `riwayat_perubahan_status_laundry` berikut status lama/baru, aktor, waktu, dan alasan bila diisi.
+- Endpoint Kasir mengizinkan pembuat transaksi atau Kasir dengan penugasan aktif; predicate tersebut tidak mensyaratkan status transaksi belum diambil. Dengan demikian, request PATCH dari pembuat dapat diterima pada transaksi `sudah_diambil` bila validasi status/alasan/pembayaran terpenuhi, walaupun detail transaksi Kasir umumnya tidak dapat dibuka setelah selesai.
 - Saat status berubah ke `sudah_diambil`, `waktu_pengambilan` diisi dengan waktu UTC. Saat status mundur, source yang diperiksa tidak secara eksplisit mengosongkan waktu tersebut; risiko timestamp dicatat di Bagian 11.
 
 ### 9.2 Penugasan Kasir
@@ -221,6 +222,7 @@ Pada `PembayaranController::simpan`, bila UUID sudah ditemukan dalam transaksi d
 - Admin dapat mengubah estimasi dengan alasan wajib.
 - Kasir pembuat dapat mengubah estimasi tanpa alasan wajib selama `estimasi_dikunci_pada` masih NULL.
 - Kasir yang hanya menerima penugasan aktif tidak memperoleh hak ubah estimasi dari controller saat ini.
+- Controller tidak menambahkan guard status selesai untuk perubahan estimasi Kasir; selama pengguna adalah pembuat dan estimasi belum terkunci, endpoint masih menerima perubahan meskipun transaksi telah diambil. Ini merupakan ketidaksesuaian hak baca/tulis yang perlu diputuskan.
 - Setiap perubahan estimasi ditulis ke `riwayat_perubahan_estimasi`.
 - Penerbitan nota pertama mengunci estimasi.
 
@@ -266,6 +268,7 @@ Pada `PembayaranController::simpan`, bila UUID sudah ditemukan dalam transaksi d
 | GAP-08 | Catatan aktivitas pengguna digunakan untuk penerbitan kode pemulihan; tidak ada viewer audit log umum. | `AdminPenggunaController`, `catatan_aktivitas_pengguna`. | Audit keseluruhan aksi belum tersedia dalam satu tampilan. |
 | GAP-09 | Tidak ada route/alur pembatalan, refund tunai, atau koreksi umum data komersial transaksi. | `routes/web.php` dan controller terkait. | Fitur ini belum dapat dipakai atau diklaim. |
 | GAP-10 | Koreksi pembayaran G1-D3 dapat mengubah status pembayaran menjadi belum dibayar tanpa mengubah status laundry. | `PembayaranController::koreksi`, detail transaksi Blade. | Bisa muncul kombinasi sudah diambil/belum dibayar; merupakan pengecualian koreksi, bukan alur normal. |
+| GAP-11 | Endpoint perubahan status Kasir memeriksa pembuat atau penugasan aktif tanpa menolak status `sudah_diambil`; endpoint estimasi Kasir memeriksa pembuat dan status kunci estimasi tetapi tidak status selesai. Detail transaksi dapat menolak akses Kasir setelah pengambilan, sehingga hak baca dan tulis tidak konsisten. | `OperasionalTransaksiController::ubahStatus`, `ubahEstimasi`, `kasirBerhak`, `pastikanBolehMelihat`. | Request langsung dapat mengubah data operasional transaksi selesai; kebijakan dan regression test perlu ditetapkan. |
 
 Temuan ini perlu ditangani melalui issue dan test terarah sebelum dinyatakan selesai. Penulisan dokumen tidak mengubah perilaku source.
 

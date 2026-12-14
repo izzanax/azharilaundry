@@ -258,7 +258,7 @@ Daftar ini adalah keterbatasan/ketidaksesuaian source saat evaluasi; bukan fitur
 | GAP-10 | Rendah | Rekonsiliasi/koreksi pembayaran mempunyai histori tersendiri, tetapi bukan audit log terpadu. Koreksi G1-D3 dapat membuat kombinasi `sudah_diambil` dan `belum_dibayar`; UI detail memberi peringatan. | Pengecualian pembayaran bukan alur pengambilan normal. |
 | GAP-11 | Tinggi | Pemeriksaan izin pada endpoint perubahan status menggunakan pembuat transaksi atau penugasan aktif tanpa guard khusus yang menolak transaksi yang sudah diambil. Endpoint estimasi untuk Kasir juga memeriksa pembuat dan estimasi terkunci, tetapi tidak status selesai. Detail transaksi Kasir umumnya menolak akses setelah diambil, sehingga hak baca dan hak tulis tidak konsisten. | Request langsung ke endpoint berpotensi mengubah status/estimasi transaksi selesai; perlu keputusan kebijakan dan regression test. |
 
-Sebelum mengubah perilaku pada GAP-01 sampai GAP-05, lakukan review source dan test terarah terlebih dahulu. Jangan mengubah schema atau database operasional sebagai bagian dari penulisan dokumentasi ini.
+Sebelum mengubah perilaku pada GAP-01 sampai GAP-05 dan GAP-11, lakukan review source dan test terarah terlebih dahulu. Jangan mengubah schema atau database operasional sebagai bagian dari penulisan dokumentasi ini.
 
 ## 11. Pekerjaan lanjutan yang belum menjadi fitur aktif
 

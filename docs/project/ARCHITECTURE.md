@@ -1,239 +1,309 @@
-# ARCHITECTURE — Arsitektur Teknis
-## Azharilaundry
+# ARCHITECTURE — Arsitektur Teknis Aktual Azharilaundry
+## Dokumentasi kondisi source website yang sedang digunakan
 
-**Versi:** 1.3  
-**Tanggal pembaruan:** 23 November 2026  
-**Status:** deskripsi arsitektur dan kondisi teknis yang diketahui. Struktur aktual source code menjadi acuan implementasi; dokumen ini bukan bukti bahwa setiap skenario telah diuji di production.
+**Versi:** 1.4  
+**Tanggal evaluasi:** 14 Desember 2026  
+**Status:** arsitektur *as-built* berdasarkan source branch `main`, bukan rancangan fitur yang belum tersedia.
 
-## 1. Keputusan arsitektur
+**Acuan source:** repository `izzanax/azharilaundry`, branch `main`, commit `7afe9bde17c49f76a0d38079b5a8cc1e1224211b`. Pemeriksaan meliputi route, controller, model, Blade view, schema contract, migration, bootstrap, composer/npm configuration dan PHPUnit configuration.
 
-Azharilaundry menggunakan pendekatan **Laravel monolith** untuk satu outlet:
+> Versi environment di bawah menggabungkan source configuration dengan output terminal yang sebelumnya diberikan pengguna. Versi tersebut tidak dieksekusi ulang pada sesi evaluasi ini. Untuk laporan pengujian aktual, ambil ulang output command dari mesin tempat website dijalankan.
+
+## 1. Arsitektur aplikasi
+
+Aplikasi menggunakan pola **Laravel monolith**:
 - Backend: PHP dan Laravel.
-- Server-rendered UI: Blade.
-- Frontend: HTML, CSS, JavaScript dan Vite sesuai stack project.
-- Database operasional: MySQL.
-- Environment lokal: Laragon pada Windows.
-- Testing: PHPUnit/Laravel Feature Tests, SQLite `:memory:` untuk isolasi, serta uji browser/manual saat tersedia.
-- Version control: Git; repository tetap privat selama pengembangan.
+- Routing dan middleware: `routes/web.php`, middleware Laravel, serta middleware khusus role/status akun/sesi.
+- UI: Blade server-rendered, HTML, CSS, JavaScript.
+- Asset build: Vite dan Tailwind CSS 4.
+- Database aplikasi: MySQL 8 dengan engine InnoDB sesuai schema contract.
+- Pengembangan lokal: Laragon pada Windows.
+- Testing otomatis: PHPUnit/Laravel Unit dan Feature Test dengan SQLite `:memory:`.
+- Version control: GitHub repository `izzanax/azharilaundry`.
 
-Jangan menambah service layer, package, framework frontend, atau abstraksi hanya karena terlihat lebih modern. Gunakan struktur Laravel yang ada dan tempatkan logika uang, status, idempotency, dan otorisasi di bagian server yang dapat diuji.
+Alur request utama:
 
-## 2. Versi environment yang tercatat
+`Browser → routes/web.php → auth/session/account/role middleware → controller → validasi dan otorisasi → Eloquent/Query Builder → MySQL → Blade/response`
 
-| Komponen | Kondisi terbaru yang diketahui | Catatan |
+Tidak ditemukan penggunaan API frontend terpisah, SPA framework, microservice, atau customer-facing portal pada jalur web yang diperiksa. Jangan menambahkan komponen arsitektur tersebut pada diagram tanpa bukti source.
+
+## 2. Versi environment lokal yang dilaporkan
+
+| Komponen | Nilai yang dilaporkan pengguna | Catatan verifikasi |
 |---|---|---|
-| OS | Windows | Project berada di Laragon lokal. |
-| Laragon | Laragon Full 6.0 | Versi yang digunakan pada pekerjaan proyek. |
-| PHP | 8.3.16 | Versi CLI yang pernah diperiksa. |
-| Laravel | 13.38.0 | Versi yang dilaporkan dari project; lebih baru dari rancangan awal 13.15.0. |
-| MySQL | 8.0.30 | Database utama `azharilaundry`; runtime Laravel ke DB ini dikonfirmasi oleh audit read-only. |
-| Composer | 2.10.1 | Versi yang tercatat pada pemeriksaan environment. |
-| Node.js | 22.22.3 | Versi yang tercatat pada pemeriksaan environment. |
-| npm | 10.9.8 | `npm install` dan `npm run build` pernah berhasil. |
-| Vite | 8.3.8 | Build menghasilkan `public/build/manifest.json`; terdapat peringatan fontaine opsional, bukan build failure. |
-| Apache | 2.4.54 lama; paket 2.4.69 VS18 pernah diunduh/diekstrak | Status integrasi Apache baru ke Laragon belum dikonfirmasi. Aplikasi pernah dijalankan melalui `php artisan serve`. |
+| OS | Windows 11 Pro 26H2, build 26300.10248 (64-bit) | Output sistem yang sebelumnya dibagikan. |
+| Perangkat | Axioo laptop | Informasi perangkat yang dilaporkan. |
+| CPU | AMD Ryzen 5 7430U with Radeon Graphics, 2.30 GHz | GPU terintegrasi AMD Radeon. |
+| RAM | 8 GB (7,40 GB usable) | Output sistem yang sebelumnya dibagikan. |
+| Penyimpanan | NVMe SSD, kapasitas sekitar 238 GB | Informasi perangkat yang dilaporkan. |
+| Laragon | Laragon Full 6.0 | Environment pengembangan lokal. |
+| PHP | 8.3.16 | Versi CLI yang dilaporkan. |
+| Laravel | 13.45.0 | Output `php artisan --version` yang dikonfirmasi pengguna; menggantikan informasi lama 13.38.0. |
+| MySQL | 8.0.30 Community Server - GPL | Output `SELECT VERSION()`/CLI yang dilaporkan. |
+| Composer | 2.10.1 | Versi yang dilaporkan. |
+| Node.js | 22.22.3 | Versi yang dilaporkan. |
+| npm | 10.9.8 | Versi yang dilaporkan. |
+| Vite | 8.3.8 | Versi build yang pernah dilaporkan. |
+| Browser | Google Chrome 158.0.8127.109, Official Build, 64-bit | Versi browser yang dikonfirmasi pengguna. |
+| Apache | 2.4.54 adalah versi lama yang diketahui | Paket Apache 2.4.69 pernah diunduh/diekstrak, tetapi integrasi ke Laragon belum dikonfirmasi. Jangan laporkan 2.4.69 sebagai versi aktif tanpa pemeriksaan. |
 
-**Batas verifikasi:** tabel di atas merangkum informasi yang dilaporkan dari mesin proyek pada percakapan. Periksa ulang `php -v`, `php artisan about`, `composer -V`, `node -v`, `npm -v`, koneksi MySQL, konfigurasi `.env`, dan server aktif sebelum mengambil keputusan environment. Jangan menyatakan Apache 2.4.69 sudah terpasang tanpa bukti.
+### 2.1 Batasan konfigurasi dependency
 
-## 3. Database dan aturan pengembangan
+- `composer.json` mensyaratkan PHP `^8.3`, `ext-pdo_mysql`, dan `laravel/framework ^13.17`. Constraint Composer adalah rentang kompatibilitas, bukan pernyataan bahwa versi lokal hanya 13.17.
+- Versi Laravel yang terakhir pengguna konfirmasi pada mesin lokal adalah 13.45.0.
+- `package.json` mendefinisikan script `build` dan `dev`, Tailwind CSS `^4`, Laravel Vite Plugin `^3.1`, dan Vite `^8`.
+- `package.json` yang diperiksa tidak memiliki script test JavaScript.
+- `phpunit.xml` mengatur dua test suite: Unit dan Feature.
 
-### 3.1 Database utama
+## 3. Struktur source utama
 
-- Database operasional yang sedang digunakan: `azharilaundry` pada MySQL 8.0.30.
-- Runtime Laravel terverifikasi terhubung ke database tersebut saat audit SELECT tanggal 23 November 2026.
-- Database `azharilaundry_uji` pernah terlihat di phpMyAdmin, tetapi pengguna menetapkan `azharilaundry` sebagai database yang digunakan; jangan beralih ke database lain tanpa persetujuan.
-- Test otomatis menggunakan SQLite `:memory:` dan skema/data sintetis. Lulus di SQLite tidak membuktikan perilaku MySQL concurrency, locking, generated column, atau perbedaan SQL engine.
-- Jangan menjalankan seeder ke database utama.
-- Perubahan schema atau data pada database utama memerlukan persetujuan eksplisit pengguna. Tidak boleh menjalankan `migrate:fresh`, `db:wipe`, SQL destructive, atau migration umum tanpa instruksi yang jelas dan terbatas.
+Struktur komponen yang benar-benar dipakai pada source yang diperiksa:
 
-### 3.2 Temuan struktur tabel pengguna
-
-Audit read-only terhadap tabel `pengguna` di MySQL `azharilaundry` mencatat:
-
-| Kolom aktual | Struktur/fungsi |
+| Lokasi | Tanggung jawab aktual |
 |---|---|
-| `nomor_pengguna` | Primary key pengguna. |
-| `nama_pengguna` | `VARCHAR(80) NOT NULL`, unique index `uq_pengguna_nama_pengguna`. Dipakai sebagai username. |
-| `nilai_hash_kata_sandi` | `VARCHAR(100) NOT NULL`; kompatibel dengan bcrypt yang diuji (hash `$2y$`, 60 karakter). |
-| `alamat_surel` | `VARCHAR(100) NULL`, unique index; beberapa NULL diperbolehkan MySQL. Email opsional. |
-| `peran_pengguna` | `VARCHAR(20) NULL`; aplikasi wajib memvalidasi hanya role sah. |
-| `status_akun_aktif` | `TINYINT(1) NOT NULL DEFAULT 1`. |
-| `alamat_surel_terverifikasi_pada` | Timestamp nullable; bukan prasyarat verifikasi dalam kebijakan terbaru. |
+| `routes/web.php` | Route login, dashboard, layanan, transaksi, pembayaran, nota, laporan, profil Kasir, pengelolaan akun, penugasan, pemulihan. |
+| `app/Http/Controllers/MasukController.php` | Proses login/logout. |
+| `app/Http/Controllers/PemulihanKataSandiController.php` | Penggunaan kode pemulihan Kasir. |
+| `app/Http/Controllers/ProfilKasirController.php` | Ubah email dan kata sandi sendiri oleh Kasir. |
+| `app/Http/Controllers/AdminPenggunaController.php` | Pengelolaan akun Kasir, kode pemulihan Admin, dan halaman pilihan pemulihan Owner. |
+| `app/Http/Controllers/LayananController.php` | Daftar/detail, tambah/ubah, aktif/nonaktif, dan hapus layanan. |
+| `app/Http/Controllers/TransaksiController.php` | Form serta penyimpanan transaksi baru. |
+| `app/Http/Controllers/OperasionalTransaksiController.php` | Daftar/detail transaksi, status, estimasi, dan penugasan Kasir. |
+| `app/Http/Controllers/PembayaranController.php` | Pembayaran normal, rekonsiliasi, dan koreksi pembayaran. |
+| `app/Http/Controllers/NotaController.php` | Preview, penerbitan, snapshot, dan riwayat nota. |
+| `app/Http/Controllers/DashboardController.php` | Dashboard sesuai cakupan role, ringkasan, dan riwayat selesai. |
+| `app/Http/Controllers/LaporanController.php` | Laporan global dan ekspor CSV. |
+| `app/Models/Pengguna.php` | Model autentikasi dengan primary key `nomor_pengguna`. |
+| `app/Models/Layanan.php` | Model master layanan. |
+| `app/Models/Pelanggan.php` | Model data pelanggan yang dibuat pada alur transaksi. |
+| `app/Models/Transaksi.php` | Model transaksi dan snapshot pelanggan. |
+| `app/Models/RincianTransaksi.php` | Model rincian layanan pada transaksi. |
+| `app/Models/Pembayaran.php` | Model catatan pembayaran. |
+| `app/Models/PenerbitanNota.php` | Model histori penerbitan/snapshot nota. |
+| `app/Support/Database/AzharilaundrySchemaContract.php` | Kontrak struktur database: tabel, kolom, PK, FK, dan index yang diwajibkan. |
+| `app/Support/Database/AzharilaundryBaselineSchema.php` | Definisi baseline schema untuk proses adopsi baseline. |
+| `app/Console/Commands/AzharilaundryMigrate.php` | Command migration khusus dengan pemeriksaan identitas dan integritas schema. |
+| `app/Console/Commands/InisialisasiLayananAwal.php` | Inisialisasi layanan awal secara interaktif tanpa menimpa data layanan existing. |
+| `app/Console/Commands/ResetKataSandiAdminOwner.php` | Pemulihan password Admin/Owner melalui terminal interaktif. |
+| `bootstrap/app.php` | Pendaftaran routing, middleware, command, dan endpoint `/ready`. |
+| `resources/views/` | Antarmuka Blade aktual. |
+| `resources/css/`, `resources/js/` | Asset CSS/JavaScript yang diproses Vite. |
+| `database/migrations/` | Migration baseline dan perubahan terbatas yang masuk allowlist. |
+| `tests/Feature/`, `tests/Unit/` | Test Laravel; konfigurasi PHPUnit memakai SQLite in-memory. |
 
-Nama kolom di source berbeda dari istilah umum `username`, `password`, `email`, dan `role`. Jangan mengarang nama field atau migration; periksa model `Pengguna`, migration, dan schema aktual.
+Tidak ditemukan controller/route untuk customer profile CRUD, catatan operasional UI, audit log viewer, pembatalan/refund, atau koreksi umum rincian transaksi. Tabel database yang belum dipakai UI tidak boleh digambarkan sebagai modul aplikasi aktif.
 
-Migration `2026_11_22_000002_add_wajib_ganti_kata_sandi_to_pengguna_table` pernah ditemukan di source tetapi belum tercatat di tabel `migrations` pada audit. Kolom `wajib_ganti_kata_sandi` tidak ada di DB aktual dan tidak diperlukan oleh kebijakan akun terbaru. Jangan menjalankan migration tersebut. Hapus/bersihkan ketergantungan kode lama setelah audit dan tanpa mengubah database.
+## 4. Autentikasi dan keamanan role
 
-### 3.3 Tabel domain yang teridentifikasi
+### 4.1 Role
+Nilai role pada model `Pengguna`:
+- `kasir`
+- `admin`
+- `owner`
 
-Audit dan source code yang pernah diperiksa menggunakan nama tabel domain antara lain:
-- `pengguna`
-- `layanan`
-- `transaksi`
-- `rincian_transaksi`
-- `pembayaran`
-- `riwayat_perubahan_status_laundry`
-- `riwayat_penugasan_transaksi`
+Metode `punyaPeran()` juga mensyaratkan akun aktif. Middleware `PastikanAkunAktif`, `PastikanPeran`, dan `PastikanSesiAktif` diterapkan melalui bootstrap dan route.
 
-Jangan menganggap semua kolom/foreign key tabel lain lengkap hanya dari daftar ini. Periksa schema aktual dan migration terkait sebelum mengubah query atau model.
+### 4.2 Field pengguna
+Model `Pengguna` menggunakan:
+- tabel `pengguna`;
+- primary key `nomor_pengguna`;
+- username `nama_pengguna`;
+- email `alamat_surel`;
+- hash password `nilai_hash_kata_sandi`;
+- role `peran_pengguna`;
+- status aktif `status_akun_aktif`;
+- token sesi `token_pengingat_sesi`.
 
-## 4. Struktur aplikasi dan tanggung jawab komponen
+Jangan mengganti nama kolom dengan nama generik `username`, `email`, `password`, atau `role` dalam query, ERD, atau LRS tanpa perubahan schema yang disetujui.
 
-Pertahankan struktur Laravel yang benar-benar ada. Kelompok komponen yang relevan:
+### 4.3 Kebijakan password
+- Username wajib; email opsional dan unik ketika diisi.
+- Login menerima username atau email.
+- Password di-hash dan disembunyikan pada serialisasi model.
+- Minimum password 12 karakter; beberapa jalur memeriksa batas 72 byte Bcrypt.
+- Kasir dapat mengubah password sendiri setelah mengisi password lama.
+- Pemulihan Kasir menggunakan kode sekali pakai yang di-hash, masa berlaku 15 menit, maksimum lima percobaan gagal, dan rate limit.
+- Admin mengeluarkan kode melalui manajemen akun. Owner hanya melalui halaman pemulihan khusus.
+- Pemulihan Admin/Owner menggunakan command terminal interaktif `azharilaundry:reset-kata-sandi`.
+- Tidak ada route Password Broker/reset email aktif.
 
-```text
-app/
-  Http/Controllers/       # menerima request, otorisasi alur, koordinasi proses
-  Http/Requests/          # validasi request jika digunakan
-  Http/Middleware/        # autentikasi dan pembatasan role
-  Models/                 # model domain/pengguna
-  Policies/               # object-level authorization bila digunakan
-  Services/ atau Actions/ # hanya jika sudah ada/terbukti menyederhanakan logika
-routes/
-  web.php                 # deklarasi URL, middleware, nama route
-resources/views/
-  layouts/                # layout aplikasi
-  ...                     # Blade per fitur
-resources/css/
-resources/js/
-database/migrations/
-tests/Feature/
-tests/Unit/
-tests/JavaScript/
-docs/
-```
+## 5. Modul database dan kontrak schema
 
-Daftar ini adalah peta konseptual, bukan perintah membuat semua folder. Jangan membuat struktur duplikat hanya agar sama dengan contoh.
+### 5.1 Jumlah dan nama tabel domain
+`AzharilaundrySchemaContract` mendefinisikan **17 tabel domain** berikut:
 
-### 4.1 Alur request umum
+1. `bantuan_penggantian_kata_sandi_kasir`
+2. `catatan_aktivitas_pengguna`
+3. `catatan_operasional`
+4. `catatan_rekonsiliasi_pembayaran`
+5. `layanan`
+6. `pelanggan`
+7. `pembayaran`
+8. `penerbitan_nota`
+9. `pengguna`
+10. `penghitung_nomor_transaksi`
+11. `rincian_transaksi`
+12. `riwayat_koreksi_pembayaran`
+13. `riwayat_penugasan_transaksi`
+14. `riwayat_perubahan_data_pelanggan`
+15. `riwayat_perubahan_estimasi`
+16. `riwayat_perubahan_status_laundry`
+17. `transaksi`
 
-`Browser → routes/web.php → middleware auth/role → controller → validasi/authorization → model/query/service → MySQL → response/Blade`
+Tabel `migrations` adalah ledger migration Laravel dan **tidak termasuk** 17 tabel domain. Tabel `azharilaundry_baseline_pending` adalah penanda sementara pada proses adopsi baseline, bukan tabel domain permanen.
 
-Pada setiap perubahan, telusuri alur aktual dan sebutkan file/method yang benar-benar terlibat. Jangan hanya menjelaskan pola Laravel secara umum.
+### 5.2 Kontrak yang diperiksa oleh source
+Kontrak schema:
+- menolak driver selain MySQL pada pemeriksaan baseline;
+- memeriksa keberadaan 17 tabel, kolom yang diwajibkan, primary key, engine InnoDB, dan foreign key;
+- memeriksa index unik penting dan index pelanggan non-unique;
+- memeriksa relasi yang dinyatakan pada konstanta kontrak;
+- memvalidasi ulang schema setelah jalur baseline/migration selesai.
 
-## 5. Modul domain
+Kontrak mendeklarasikan **33 foreign key**. Nama dan kolom aktual tiap relasi harus diambil dari source contract serta dibandingkan dengan `INFORMATION_SCHEMA` pada database target sebelum rekonstruksi atau perubahan.
 
-### 5.1 Authentication dan account
-
-- Model pengguna: `Pengguna`.
-- Role aplikasi: Kasir/Karyawan, Admin, Owner.
-- Username unik dan wajib; email opsional dan unik bila diisi.
-- Password dari formulir Admin untuk akun Kasir; minimum 12 karakter dan di-hash menggunakan Laravel.
-- Kasir dapat mengganti password sendiri; tidak ada kewajiban mengganti saat login pertama.
-- Email verification tidak diwajibkan.
-- Reset password mandiri melalui email tidak tersedia. Username dan email tersimpan tetap dapat dipakai untuk login.
-- Pemulihan Kasir menggunakan kode satu kali yang di-hash, berlaku 15 menit untuk akun aktif, dibatasi lima percobaan salah, dan dicatat dengan aktor/target/waktu/alasan tanpa menyimpan secret. Admin menerbitkan melalui pengelolaan akun; Owner hanya melalui halaman pemulihan khusus dan tidak mendapat CRUD akun.
-- Pemulihan Admin/Owner dilakukan melalui command `azharilaundry:reset-kata-sandi` pada terminal interaktif server; password tersembunyi, dikonfirmasi, minimal 12 karakter/maksimal 72 byte bcrypt, dan hanya hash yang diperbarui.
-- Password Broker dan route/view reset email tidak digunakan pada `main`. File dan catatan migration historis tetap dipertahankan; allowlist tidak lagi menjalankan migration pembuat tabel, dan forward migration resmi menghapus tabel legacy.
-- Kolom legacy `nomor_pengguna_admin_penerbit` pada tabel bantuan menyimpan ID penerbit (Admin atau Owner) dan tetap mengacu ke `pengguna`; rename/schema change tidak termasuk lingkup ini.
-- Form manajemen Kasir tidak boleh mengubah Owner.
-- Password lama/bentuk plaintext tidak boleh dapat dibaca dari database/log.
-
-### 5.2 Customer
-
-Pelanggan tidak memiliki login. Data pelanggan ditautkan ke transaksi. Nomor telepon dapat sama pada beberapa profil dengan peringatan/alasan sesuai kebijakan; sistem tidak boleh otomatis menggabungkan transaksi.
-
-### 5.3 Service Catalog
-
-Enam layanan dan tarif awal ditetapkan dalam PRD. `layanan` menyimpan master layanan; `rincian_transaksi` menyimpan snapshot nama, satuan, tarif, durasi, jumlah, dan subtotal pada saat transaksi. Admin mengelola master layanan/harga; Kasir dan Owner tidak.
-
-### 5.4 Transaction
-
-- Satu record `transaksi` dapat mempunyai beberapa record `rincian_transaksi`.
-- Nomor transaksi dihasilkan server dan harus unik.
-- Satuan dan harga diambil dari master dan disimpan sebagai snapshot.
-- Kuantitas integer positif.
-- Total final server-side adalah agregasi subtotal semua detail.
-- Pengiriman berulang harus aman/idempotent.
-
-### 5.5 Cash Payment
-
-- MVP cash-only, full payment.
-- `pembayaran` mencatat tagihan yang dibayar, uang tunai diterima, kembalian, penerima/pencatat, waktu, status record, dan kunci idempotency sesuai schema aktual.
-- Hanya payment record sah/efektif dihitung sebagai pembayaran.
-- Transaksi dan status `lunas` dikunci/disimpan atomik sesuai strategi engine MySQL.
-
-### 5.6 Status dan history
-
-- Status laundry: `diproses`, `siap_diambil`, `sudah_diambil`.
-- Status pembayaran: `belum_dibayar`, `lunas`.
-- `riwayat_perubahan_status_laundry` digunakan untuk merekam perubahan, aktor, dan `waktu_perubahan`.
-- `riwayat_penugasan_transaksi` digunakan untuk cakupan tanggung jawab Kasir; bedakan penugasan aktif dari riwayat penugasan terdahulu.
-- Pembatalan tidak dijadikan status laundry baru dan tidak hard-delete transaksi.
-
-### 5.7 Receipt
-
-Struk dirender melalui browser/Blade dengan CSS print. Status lunas wajib diverifikasi server-side. Cetak ulang harus diberi tanda `SALINAN`. Ukuran printer aktual belum diverifikasi fisik.
-
-### 5.8 Dashboard dan reporting
-
-- Kasir: daftar pekerjaan aktif, ringkasan pribadi, riwayat selesai.
-- Admin/Owner: ringkasan global dan laporan global. Owner read-only.
-- Laporan menggunakan query transaksi dan pembayaran terpisah agar join ke beberapa detail tidak menggandakan agregasi.
-- Jumlah transaksi dihitung per transaksi unik; subtotal filter layanan dibedakan dari total tagihan transaksi.
-- CSV yang sudah diuji memiliki BOM dan perlindungan formula injection; jangan menghapus sanitasi atau memasukkan nomor telepon pelanggan dalam export bila tidak diizinkan.
-
-## 6. UI/UX dan frontend
-
-- Identitas visual putih-biru, navy/blue, latar abu terang, permukaan putih, kontras dan spacing konsisten. Prototipe `Azharilaundry_Prototipe_UIUX.html` adalah rujukan visual, bukan sumber logika aplikasi; jangan menyalin data/demo/fake-login JavaScript ke Laravel.
-- Form transaksi harus mendukung multi-rincian. Nama layanan, satuan, harga, subtotal harus memiliki selector/elemen yang terpisah secara eksplisit; metadata `<option>` tidak boleh tertukar dengan elemen tampilan.
-- Confirmation Dialog sebelum penyimpanan transaksi harus jelas, keyboard accessible, dan mencegah submit ganda.
-- Dashboard Kasir memisahkan daftar aktif dan riwayat selesai.
-- Success/validation/error/empty state profesional dan tanpa emoji.
-- Motion singkat, bermakna, dan menghormati `prefers-reduced-motion`.
-- Hindari dependency UI/motion baru tanpa kebutuhan dan persetujuan.
-
-## 7. Keamanan, integritas, dan batas perubahan
-
-1. Authorization selalu server-side; jangan hanya menyembunyikan tombol.
-2. Jangan mempercayai harga, total, role, status final, atau kembalian dari browser.
-3. Gunakan validasi, CSRF, hashing password, session management, rate limit, database constraint, transaksi database, dan idempotency sesuai risiko.
-4. Jangan mencatat password, token reset, `.env`, atau data pelanggan sensitif dalam log/prompt.
-5. Tidak boleh ada delete transaksi/payment/audit secara normal.
-6. Jangan menjalankan migration/seeder/DDL/DML ke MySQL utama tanpa izin eksplisit.
-7. Tes otomatis diarahkan ke SQLite `:memory:` dengan data sintetis; tes MySQL khusus hanya dilakukan secara terkontrol setelah persetujuan.
-8. Jangan instal dependency atau mengubah `composer.json`, `package.json`, lockfile, `.env`, atau konfigurasi tanpa otorisasi yang relevan.
-
-## 8. Testing dan validasi
-
-### 8.1 Pengujian yang tercatat
-
-- Tes fitur Laravel memakai SQLite `:memory:`.
-- Laporan terakhir yang diberikan Codex untuk keseluruhan test: 123 lulus, 693 assertion.
-- Laravel Pint pada file terkait dilaporkan PASS.
-- JavaScript form test dengan DOM harness dilaporkan PASS; bukan pengganti rendering browser nyata.
-- Tidak ada bukti bahwa seluruh concurrency/locking database MySQL telah diuji.
-- Tidak ada bukti uji printer fisik.
-
-### 8.2 Prioritas QC lanjutan
-
-1. Perbaiki dan uji cakupan ringkasan dashboard Kasir: ringkasan periode dan kartu `Sudah ditangani` harus memakai cakupan pribadi keseluruhan (dibuat sendiri/pernah ditugaskan), bukan hanya cakupan kerja aktif.
-2. Buat regression tests untuk transaksi selesai yang dibuat Kasir masuk ringkasan harian/bulanan, dan transaksi yang hanya milik/ditugaskan ke Kasir lain tidak ikut.
-3. Verifikasi filter tanggal/waktu Asia/Jakarta terhadap kolom timestamp UTC.
-4. Uji role Admin/Kasir/Owner melalui browser nyata bila tersedia.
-5. Uji MySQL-specific behavior (generated columns, unique constraints, transaction/locking) pada prosedur terkontrol tanpa operasi destruktif.
-6. Uji layar Confirmation Dialog dan transaksi multi-rincian pada browser nyata.
-
-## 9. Status pekerjaan per 23 November 2026
-
-| Milestone | Status yang dilaporkan | Catatan |
+### 5.3 Ringkasan fungsi tabel
+| Kelompok tabel | Tabel | Fungsi yang teridentifikasi |
 |---|---|---|
-| M1 Authentication | PASS terisolasi | Kebijakan akun Kasir berubah; ketergantungan pada `wajib_ganti_kata_sandi` harus dibersihkan. |
-| M2 Service catalog | PASS | Hak akses master layanan sesuai rancangan. |
-| M3 Customer/transactions | PASS dengan catatan | Multi-rincian, snapshot, dan idempotency diuji pada SQLite; MySQL concurrency belum dibuktikan. |
-| M4 Payments | PASS dengan catatan | Cash-only dan idempotency diuji; concurrency/ambiguous commit MySQL belum dibuktikan. |
-| M5 Status/assignment | PASS dengan catatan | Transisi, assignment, reason, scope diuji pada SQLite; locking MySQL belum dibuktikan. |
-| M6 Receipts | PASS dengan catatan | Tes otomatis lulus; printer/browser aktual belum diverifikasi penuh. |
-| M7 Dashboard/reports | PASS otomatis dengan catatan | 123 test/693 assertion; audit kode terakhir menemukan ketidakkonsistenan cakupan dashboard Kasir yang menjadi pekerjaan QC terbuka. |
-| M8 | Belum dimulai | Tidak boleh diasumsikan selesai. |
+| Akun | `pengguna`, `bantuan_penggantian_kata_sandi_kasir` | Akun internal serta kode pemulihan Kasir. |
+| Pelanggan | `pelanggan`, `riwayat_perubahan_data_pelanggan` | Record pelanggan dan struktur histori perubahan profil. UI untuk mencari/mengedit profil belum tersedia. |
+| Master layanan | `layanan` | Nama layanan, satuan, tarif, durasi, deskripsi, status aktif. |
+| Transaksi | `transaksi`, `rincian_transaksi`, `penghitung_nomor_transaksi` | Header transaksi, rincian snapshot, dan urutan kode harian. |
+| Pembayaran | `pembayaran`, `riwayat_koreksi_pembayaran`, `catatan_rekonsiliasi_pembayaran` | Payment record, histori koreksi, serta dokumentasi rekonsiliasi. |
+| Nota | `penerbitan_nota` | Versi penerbitan dan snapshot nota. |
+| Operasional | `riwayat_perubahan_status_laundry`, `riwayat_perubahan_estimasi`, `riwayat_penugasan_transaksi`, `catatan_operasional` | Histori status, estimasi, penugasan, dan struktur catatan operasional. Catatan operasional belum mempunyai alur UI yang ditemukan. |
+| Audit umum | `catatan_aktivitas_pengguna` | Log aktivitas umum; pemakaian saat ini ditemukan untuk penerbitan kode pemulihan. Belum ada viewer audit terpadu. |
 
-## 10. RAD dan konteks akademik
+### 5.4 Pelanggan: index database vs perilaku aplikasi
+- Migration `2026_11_26_000001_make_transaksi_customer_index_non_unique` memastikan `transaksi.nomor_pelanggan` menggunakan index non-unique dengan FK yang tetap merujuk `pelanggan.nomor_pelanggan`.
+- Secara struktur database, satu pelanggan dapat mempunyai lebih dari satu transaksi.
+- Namun `TransaksiController::simpan()` saat ini selalu membuat record baru pada `pelanggan` untuk setiap transaksi. Website tidak memiliki alur pemilihan ulang/pemakaian profil yang sudah ada.
+- Jangan menyimpulkan penggunaan ulang pelanggan dari index non-unique saja.
 
-Dokumen dan implementasi harus menggambarkan aktivitas RAD yang benar-benar dilakukan:
-1. **Requirement Planning:** identifikasi masalah, pengguna, scope, dan kebutuhan.
-2. **User Design/Workshop Design:** model proses, desain layar, diagram, review dan revisi.
-3. **Construction:** implementasi bertahap, integrasi, testing dan koreksi.
-4. **Cutover:** acceptance testing, manual penggunaan, persiapan penerapan.
+### 5.5 Kandidat rekonstruksi database
+Kandidat SQL rekonstruksi yang hanya memiliki 11 tabel domain **tidak setara** dengan kontrak source website yang memerlukan 17 tabel domain dan relasi pendukungnya. Kandidat tidak boleh dipakai menggantikan schema aktif sebelum:
+1. nama, kolom, tipe data, nullability, primary key, unique index, index biasa, FK, dan constraint dibandingkan satu per satu;
+2. seluruh model, controller, query, middleware, command, dan test diselaraskan;
+3. data lama dan ID relasional dipetakan serta diverifikasi;
+4. prosedur migrasi/recovery diuji pada database disposable;
+5. pengguna memberi persetujuan eksplisit untuk target database dan waktu cutover.
 
-Jangan menuliskan suatu tahap sebagai sudah selesai bila hanya direncanakan. Ikuti format dan rubrik dosen jika diberikan.
+Tidak ada database operasional yang diubah dalam pekerjaan dokumentasi ini. Pemeriksaan source contract tidak membuktikan isi database lokal saat ini.
 
+## 6. Migration dan command database
+
+### 6.1 Jalur migration khusus
+Source mendaftarkan command `azharilaundry:migrate`. Daftar migration utama yang diwajibkan endpoint `/ready` dan jalur custom:
+- `2026_11_22_000000_adopt_existing_azharilaundry_schema`
+- `2026_11_23_000001_add_description_and_active_status_to_layanan_table`
+- `2026_11_26_000001_make_transaksi_customer_index_non_unique`
+- `2026_12_05_000001_drop_token_reset_kata_sandi_table`
+
+Migration cache/jobs hanya ditambahkan bila konfigurasi cache/queue database memerlukannya.
+
+### 6.2 Migration legacy dan batas aman
+- Migration `add_wajib_ganti_kata_sandi` bukan bagian allowlist jalur resmi dan kebijakan website saat ini tidak menggunakannya.
+- Migration cleanup `token_reset_kata_sandi` menolak penghapusan jika tabel berisi record atau memiliki foreign key terkait. Migration ini irreversible.
+- Command custom memeriksa identitas target database, struktur migration repository, kontrak schema, dan perubahan yang diizinkan.
+- Command khusus `azharilaundry:inisialisasi-layanan` bersifat interaktif dan meminta konfirmasi; ia menambah layanan awal yang belum tersedia tanpa menimpa layanan existing.
+- Command pemulihan password Admin/Owner juga mensyaratkan terminal interaktif.
+- Jangan menjalankan `migrate:fresh`, `db:wipe`, `DROP`, `TRUNCATE`, seeder, atau DDL/DML ke database utama tanpa persetujuan eksplisit yang menyebut target dan tindakan.
+
+## 7. Alur domain utama dan komponen
+
+### 7.1 Transaksi
+`routes/web.php → TransaksiController::buat/simpan → Layanan/Pelanggan/Transaksi/RincianTransaksi/PenghitungNomorTransaksi → MySQL → transaksi.buat/selesai Blade`
+
+Controller mengambil ulang layanan aktif, menghitung ulang nilai uang, memakai lock untuk penghitung nomor, menghasilkan kode berbasis Asia/Jakarta, menyimpan snapshot pelanggan dan layanan, serta menangani kunci idempotensi.
+
+### 7.2 Operasional
+`routes/web.php → OperasionalTransaksiController → Transaksi + riwayat_perubahan_status_laundry + riwayat_perubahan_estimasi + riwayat_penugasan_transaksi`
+
+Controller menangani listing/detail, perubahan status/estimasi, penugasan dan pencabutan. Otorisasi detail Kasir berbeda dari cakupan tabel riwayat selesai dashboard.
+
+### 7.3 Pembayaran
+`routes/web.php → PembayaranController → Transaksi + Pembayaran + catatan_rekonsiliasi_pembayaran + riwayat_koreksi_pembayaran`
+
+Pembayaran normal dikunci pada transaksi dan disimpan bersama perubahan status Lunas. Admin memiliki endpoint rekonsiliasi dan koreksi.
+
+### 7.4 Nota
+`routes/web.php → NotaController → Transaksi + RincianTransaksi + Pembayaran + PenerbitanNota → resources/views/nota/cetak.blade.php`
+
+Controller mengunci transaksi saat penerbitan, memverifikasi jenis nota terhadap status pembayaran, menyimpan snapshot penerbitan, dan memakai snapshot asli pada cetak ulang.
+
+### 7.5 Dashboard dan laporan
+`DashboardController` membuat cakupan kerja aktif dan cakupan riwayat Kasir secara terpisah. `LaporanController` membentuk query global untuk Admin/Owner dan ekspor CSV. Filter layanan bekerja pada rincian, sedangkan total transaksi dan pembayaran dihitung pada level transaksi/payment agar tidak terduplikasi.
+
+## 8. Perilaku UI penting
+
+- Halaman transaksi baru meminta nama, nomor telepon, alamat, dan beberapa rincian layanan; menampilkan satuan/tarif/subtotal serta Confirmation Dialog.
+- Halaman daftar transaksi Kasir menyediakan pencarian nomor transaksi penuh; bukan pencarian nama atau telepon pelanggan.
+- Halaman detail transaksi memuat snapshot pelanggan, snapshot rincian, status, estimasi, Kasir pembuat/penanggung jawab, dan histori status/penugasan/estimasi.
+- Nota memakai CSS cetak 80 mm, tombol terbitkan/cetak, dan `window.print()`.
+- Halaman laporan menyediakan filter dan unduh CSV; CSV tidak menyertakan nomor telepon.
+- Halaman akun Kasir memuat penerbitan kode pemulihan dengan alasan; kode ditampilkan satu kali.
+- Tidak ditemukan halaman untuk mencari/mengelola profil pelanggan, catatan kendala, audit log umum, pembatalan, refund, atau koreksi umum data komersial.
+- Tidak ada bukti integrasi printer melalui SDK atau device bridge. Cetak menggunakan browser.
+
+## 9. Pengujian dan batas environment
+
+### 9.1 PHPUnit
+`phpunit.xml`:
+- suite `Unit` pada `tests/Unit`;
+- suite `Feature` pada `tests/Feature`;
+- `APP_ENV=testing`;
+- `DB_CONNECTION=sqlite`;
+- `DB_DATABASE=:memory:`;
+- mail menggunakan array, session/cache diset untuk test.
+
+Karena environment test ini SQLite, PASS pada SQLite tidak membuktikan locking/konkurensi, generated column, collation, dan perilaku SQL MySQL 8.0.30.
+
+### 9.2 Browser dan frontend
+- `package.json` menyediakan `npm run build` dan `npm run dev`; tidak ada script JavaScript test pada package yang diperiksa.
+- Pengujian DOM harness tidak sama dengan Chrome end-to-end.
+- Browser yang digunakan pengguna terakhir dilaporkan Google Chrome 158.0.8127.109 64-bit.
+- Pengujian print perlu dilakukan melalui Chrome serta printer/driver nyata untuk memastikan ukuran, margin, pemotongan, dan keterbacaan.
+
+### 9.3 Status pemeriksaan 14 Desember 2026
+- Source files dan konfigurasi: ditinjau pada GitHub branch `main`.
+- PHPUnit: tidak dijalankan pada evaluasi dokumentasi ini.
+- Browser nyata/console: tidak diuji pada evaluasi dokumentasi ini.
+- MySQL lokal: tidak di-query pada evaluasi dokumentasi ini.
+- Printer fisik: tidak diuji.
+- Catatan `123 test / 693 assertion` pada dokumen lama adalah informasi historis dari 23 November 2026; bukan hasil test terkini.
+
+## 10. Temuan teknis terbuka
+
+| ID | Tingkat | Masalah | Komponen terkait |
+|---|---|---|---|
+| ARCH-01 | Tinggi | Detail transaksi selesai yang ditampilkan pada dashboard dapat ditolak 403 bagi Kasir yang hanya pembuat/penugasan historis. | `DashboardController`, `OperasionalTransaksiController`, dashboard view. |
+| ARCH-02 | Tinggi | Jalur early-return kunci idempotensi pembayaran tidak mengecek bahwa payment record terkait dengan transaksi request. | `PembayaranController::simpan`. |
+| ARCH-03 | Tinggi | Server tidak memastikan penerima uang pada rekonsiliasi adalah Kasir aktif; hanya validasi ID pengguna. | `PembayaranController::rekonsiliasi`. |
+| ARCH-04 | Sedang | Form rekonsiliasi tidak mengumpulkan timestamp historis uang benar-benar diterima. | `pembayaran.rekonsiliasi` view/controller. |
+| ARCH-05 | Sedang | Timestamp pengambilan tidak direset secara eksplisit ketika status dikembalikan dari `sudah_diambil`. | `OperasionalTransaksiController::ubahStatus`. |
+| ARCH-06 | Sedang | Customer profile reuse/edit dan phone duplicate warning tidak ada pada website walau relasi database memungkinkan pelanggan memiliki lebih dari satu transaksi. | `TransaksiController`, route/view transaksi. |
+| ARCH-07 | Sedang | `catatan_operasional`, `riwayat_perubahan_data_pelanggan` dan general audit viewer belum dipakai sebagai modul UI aktif. | schema contract dan route/controller/view. |
+| ARCH-08 | Sedang | Tidak ada modul pembatalan/refund atau koreksi umum transaksi; koreksi G1-D3 hanya koreksi payment record. | routes dan `PembayaranController`. |
+
+Temuan ini harus diselesaikan atau diterima sebagai batasan sebelum dokumen akademik menyebut alur yang lebih luas. Jangan mencampurkan solusi yang diusulkan dengan gambaran implementasi sekarang.
+
+## 11. Panduan diagram
+
+Untuk ERD, LRS, dan spesifikasi file, gunakan kontrak schema 17 tabel dan verifikasi ulang terhadap dump/database target. Jangan membuat ERD 11 tabel untuk menggambarkan website yang masih menggunakan kontrak 17 tabel.
+
+Untuk Use Case, Activity, Sequence, dan Class Diagram:
+- aktor hanya Kasir, Admin, dan Owner (pelanggan bukan aktor login);
+- tampilkan pembuatan transaksi multi-rincian, pembayaran tunai, status, estimasi, penugasan, nota, laporan, dan pengelolaan akun/layanan sesuai akses;
+- jangan memasukkan customer search/edit, catatan kendala UI, audit viewer, pembatalan/refund, atau commercial correction sebagai fitur aktif;
+- bila fitur yang belum tersedia perlu dijelaskan, pisahkan sebagai rekomendasi/pengembangan lanjutan, bukan alur saat ini;
+- diagram harus konsisten dengan controller dan route yang ada pada versi source yang digunakan saat pembuatan.
+
+## 12. Aturan perubahan arsitektur
+
+1. Source code, schema contract, migration, dan hasil runtime/test menjadi bukti implementasi. PRD/SYSTEM_DESIGN menjelaskan baseline perilaku yang ada atau gap yang sudah ditandai.
+2. Perubahan route/controller harus ditelusuri ke middleware, model, query, view, dan test.
+3. Perubahan database harus membuktikan kompatibilitas dengan 17 tabel domain dan data operasional; tidak boleh mengasumsikan kandidat rekonstruksi kompatibel hanya karena nama tabel sebagian sama.
+4. Hindari penambahan package/abstraksi tanpa manfaat yang dapat dijelaskan.
+5. Jangan menjalankan migration, seeder, DDL/DML, atau operasi destruktif pada DB utama tanpa persetujuan eksplisit.
+6. Dokumentasikan perbedaan SQLite-test, MySQL-test, browser-test, dan printer-test secara terpisah.
+7. Tetap gunakan metode akademik RAD dan laporkan hanya kegiatan yang benar-benar dilakukan.

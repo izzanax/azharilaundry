@@ -284,6 +284,7 @@ Karena environment test ini SQLite, PASS pada SQLite tidak membuktikan locking/k
 | ARCH-06 | Sedang | Customer profile reuse/edit dan phone duplicate warning tidak ada pada website walau relasi database memungkinkan pelanggan memiliki lebih dari satu transaksi. | `TransaksiController`, route/view transaksi. |
 | ARCH-07 | Sedang | `catatan_operasional`, `riwayat_perubahan_data_pelanggan` dan general audit viewer belum dipakai sebagai modul UI aktif. | schema contract dan route/controller/view. |
 | ARCH-08 | Sedang | Tidak ada modul pembatalan/refund atau koreksi umum transaksi; koreksi G1-D3 hanya koreksi payment record. | routes dan `PembayaranController`. |
+| ARCH-09 | Tinggi | Otorisasi endpoint status Kasir mengizinkan pembuat atau penugasan aktif tanpa guard eksplisit untuk transaksi sudah diambil. Endpoint estimasi Kasir juga tidak memeriksa status selesai selama estimasi belum terkunci. Detail route dapat menolak akses yang sama setelah pengambilan. | `OperasionalTransaksiController::ubahStatus`, `ubahEstimasi`, `kasirBerhak`, `pastikanBolehMelihat`. |
 
 Temuan ini harus diselesaikan atau diterima sebagai batasan sebelum dokumen akademik menyebut alur yang lebih luas. Jangan mencampurkan solusi yang diusulkan dengan gambaran implementasi sekarang.
 

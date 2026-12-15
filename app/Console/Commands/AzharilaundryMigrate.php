@@ -99,6 +99,10 @@ class AzharilaundryMigrate extends Command
         $schemaAlreadyExists = AzharilaundrySchemaContract::prepareBaseline($connection, $ran);
         if ($schemaAlreadyExists) {
             $this->assertLayananMigrationState($connectionName);
+            $repository->log('2026_11_22_000000_adopt_existing_azharilaundry_schema', ((int) $connection->table('migrations')->max('batch')) + 1);
+            AzharilaundrySchemaContract::assertExistingSchema($connection);
+            $this->info('Schema QC-2 existing terverifikasi; ledger baseline diadopsi tanpa menjalankan migration legacy.');
+            return;
         }
 
         $migrator = $this->laravel->make('migrator');
@@ -314,7 +318,7 @@ class AzharilaundryMigrate extends Command
         }
 
         $database = strtolower($connection->getDatabaseName());
-        if (str_starts_with($database, 'azharilaundry_disposable')) {
+        if (str_starts_with($database, 'azharilaundry_disposable') || str_starts_with($database, 'azl_uji_qc2_')) {
             if ($this->option('allow-operational')) {
                 throw new RuntimeException('--allow-operational tidak dapat digunakan untuk database disposable.');
             }
@@ -458,7 +462,7 @@ class AzharilaundryMigrate extends Command
         }
 
         $database = strtolower($connection->getDatabaseName());
-        $isDisposable = str_starts_with($database, 'azharilaundry_disposable');
+        $isDisposable = str_starts_with($database, 'azharilaundry_disposable') || str_starts_with($database, 'azl_uji_qc2_');
         if ($isDisposable) {
             if (! $this->option('disposable')) {
                 throw new RuntimeException('Database disposable hanya dapat dipakai bersama opsi --disposable.');
@@ -676,8 +680,9 @@ class AzharilaundryMigrate extends Command
         }
 
         if ($this->option('disposable')
-            && ! str_starts_with(strtolower($identity->database_name), 'azharilaundry_disposable')) {
-            throw new RuntimeException('--disposable hanya diizinkan untuk database bernama azharilaundry_disposable*.');
+            && ! str_starts_with(strtolower($identity->database_name), 'azharilaundry_disposable')
+            && ! str_starts_with(strtolower($identity->database_name), 'azl_uji_qc2_')) {
+            throw new RuntimeException('--disposable hanya diizinkan untuk database azharilaundry_disposable* atau azl_uji_qc2_*.');
         }
 
         if (! preg_match('/^8\./', (string) $identity->server_version)) {

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Layanan;
-use App\Models\Pelanggan;
 use App\Models\PenghitungNomorTransaksi;
 use App\Models\RincianTransaksi;
 use App\Models\Transaksi;
@@ -100,16 +99,16 @@ class TransaksiController extends Controller
 
                 $kodeTransaksi = 'AZH-'.str_replace('-', '', $tanggal).'-'.str_pad((string) $urutan, 4, '0', STR_PAD_LEFT);
                 $waktu = now('UTC');
-                $pelanggan = Pelanggan::query()->create([
-                    'kode_pelanggan' => Str::lower(Str::random(32)),
-                    'nama_pelanggan' => $data['nama_pelanggan'],
-                    'nomor_telepon' => $data['nomor_telepon'],
-                    'alamat_lengkap' => $data['alamat_lengkap'],
-                    'nomor_pengguna_pembuat' => $pengguna->getKey(),
-                ]);
                 $transaksi = Transaksi::query()->create([
                     'kode_transaksi' => $kodeTransaksi,
-                    'nomor_pelanggan' => $pelanggan->getKey(),
+                    'nomor_pelanggan_asal' => null,
+                    'kode_pelanggan' => Str::lower(Str::random(32)),
+                    'nama_pelanggan' => $data['nama_pelanggan'],
+                    'nomor_telepon_pelanggan' => $data['nomor_telepon'],
+                    'alamat_pelanggan' => $data['alamat_lengkap'],
+                    'nomor_pengguna_pembuat_pelanggan' => $pengguna->getKey(),
+                    'pelanggan_dibuat_pada' => $waktu,
+                    'pelanggan_diperbarui_pada' => $waktu,
                     'nomor_pengguna_pembuat' => $pengguna->getKey(),
                     'waktu_transaksi' => $waktu,
                     'tanggal_estimasi_selesai' => Carbon::parse($tanggal, 'Asia/Jakarta')->addDays($durasiTerpanjang)->toDateString(),

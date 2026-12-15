@@ -29,7 +29,7 @@ class OperasionalTransaksiController extends Controller
                 $query->where(function (Builder $milik) use ($pengguna): void {
                     $milik->where('nomor_pengguna_pembuat', $pengguna->getKey())
                         ->where('status_laundry', '!=', 'sudah_diambil');
-                })->orWhereIn('nomor_urutan_transaksi', DB::table('riwayat_penugasan_transaksi')
+                })->orWhereIn('nomor_urutan_transaksi', DB::table('penugasan_transaksi')
                     ->select('nomor_urutan_transaksi')
                     ->where('nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey())
                     ->where('status_penugasan', 'aktif'));
@@ -100,10 +100,13 @@ class OperasionalTransaksiController extends Controller
             $terkunci->status_laundry = $baru;
             if ($baru === 'sudah_diambil') {
                 $terkunci->waktu_pengambilan = now('UTC');
+            } else {
+                $terkunci->waktu_pengambilan = null;
             }
             $terkunci->save();
-            DB::table('riwayat_perubahan_status_laundry')->insert([
+            DB::table('riwayat_transaksi')->insert([
                 'nomor_urutan_transaksi' => $terkunci->getKey(),
+                'jenis_peristiwa' => 'status_laundry',
                 'status_sebelumnya' => $lama,
                 'status_sesudahnya' => $baru,
                 'nomor_pengguna_pengubah' => $pengguna->getKey(),
@@ -130,24 +133,23 @@ class OperasionalTransaksiController extends Controller
 
         $berubah = DB::transaction(function () use ($transaksi, $kasir, $admin, $data): bool {
             $terkunci = Transaksi::query()->whereKey($transaksi->getKey())->lockForUpdate()->firstOrFail();
-            $aktif = DB::table('riwayat_penugasan_transaksi')->where('nomor_urutan_transaksi', $terkunci->getKey())
+            $aktif = DB::table('penugasan_transaksi')->where('nomor_urutan_transaksi', $terkunci->getKey())
                 ->where('status_penugasan', 'aktif')->lockForUpdate()->first();
-            if ($aktif && (int) $aktif->nomor_pengguna_kasir_yang_ditugaskan === (int) $kasir->getKey()) {
+            if ($aktif && (int) $aktif->nomor_pengguna_kasir === (int) $kasir->getKey()) {
                 return false;
             }
             if ($aktif) {
-                DB::table('riwayat_penugasan_transaksi')->where('nomor_riwayat_penugasan', $aktif->nomor_riwayat_penugasan)->update([
+                DB::table('penugasan_transaksi')->where('nomor_penugasan_transaksi', $aktif->nomor_penugasan_transaksi)->update([
                     'status_penugasan' => 'digantikan',
-                    'nomor_pengguna_admin_pencabut_penugasan' => $admin->getKey(),
-                    'waktu_pencabutan_penugasan' => now('UTC'),
-                    'alasan_perubahan_penugasan' => $data['alasan_perubahan_penugasan'] ?? null,
+                    'nomor_pengguna_admin_pencabut' => $admin->getKey(),
+                    'waktu_pencabutan' => now('UTC'),
+                    'alasan_pencabutan' => $data['alasan_perubahan_penugasan'] ?? null,
                 ]);
             }
-            DB::table('riwayat_penugasan_transaksi')->insert([
+            DB::table('penugasan_transaksi')->insert([
                 'nomor_urutan_transaksi' => $terkunci->getKey(),
-                'nomor_pengguna_kasir_yang_ditugaskan' => $kasir->getKey(),
-                'sumber_penugasan' => 'admin',
-                'nomor_pengguna_admin_pemberi_penugasan' => $admin->getKey(),
+                'nomor_pengguna_kasir' => $kasir->getKey(),
+                'nomor_pengguna_admin_pemberi' => $admin->getKey(),
                 'waktu_penugasan' => now('UTC'),
                 'status_penugasan' => 'aktif',
             ]);
@@ -166,16 +168,16 @@ class OperasionalTransaksiController extends Controller
         $admin = $request->user();
         $dicabut = DB::transaction(function () use ($transaksi, $admin, $data): bool {
             $terkunci = Transaksi::query()->whereKey($transaksi->getKey())->lockForUpdate()->firstOrFail();
-            $aktif = DB::table('riwayat_penugasan_transaksi')->where('nomor_urutan_transaksi', $terkunci->getKey())
+            $aktif = DB::table('penugasan_transaksi')->where('nomor_urutan_transaksi', $terkunci->getKey())
                 ->where('status_penugasan', 'aktif')->lockForUpdate()->first();
             if (! $aktif) {
                 return false;
             }
-            DB::table('riwayat_penugasan_transaksi')->where('nomor_riwayat_penugasan', $aktif->nomor_riwayat_penugasan)->update([
+            DB::table('penugasan_transaksi')->where('nomor_penugasan_transaksi', $aktif->nomor_penugasan_transaksi)->update([
                 'status_penugasan' => 'dicabut',
-                'nomor_pengguna_admin_pencabut_penugasan' => $admin->getKey(),
-                'waktu_pencabutan_penugasan' => now('UTC'),
-                'alasan_perubahan_penugasan' => $data['alasan_perubahan_penugasan'] ?? null,
+                'nomor_pengguna_admin_pencabut' => $admin->getKey(),
+                'waktu_pencabutan' => now('UTC'),
+                'alasan_pencabutan' => $data['alasan_perubahan_penugasan'] ?? null,
             ]);
             $terkunci->nomor_pengguna_kasir_penanggung_jawab = null;
             $terkunci->save();
@@ -206,10 +208,11 @@ class OperasionalTransaksiController extends Controller
             }
             $terkunci->tanggal_estimasi_selesai = $data['tanggal_estimasi_selesai'];
             $terkunci->save();
-            DB::table('riwayat_perubahan_estimasi')->insert([
+            DB::table('riwayat_transaksi')->insert([
                 'nomor_urutan_transaksi' => $terkunci->getKey(),
-                'tanggal_estimasi_sebelumnya' => $lama,
-                'tanggal_estimasi_baru' => $data['tanggal_estimasi_selesai'],
+                'jenis_peristiwa' => 'estimasi',
+                'estimasi_sebelumnya' => $lama,
+                'estimasi_sesudahnya' => $data['tanggal_estimasi_selesai'],
                 'alasan_perubahan' => $data['alasan_perubahan'] ?? null,
                 'nomor_pengguna_pengubah' => $pengguna->getKey(),
                 'waktu_perubahan' => now('UTC'),
@@ -223,16 +226,16 @@ class OperasionalTransaksiController extends Controller
 
     private function tampilkan(Transaksi $transaksi, Pengguna $pengguna): View
     {
-        $kasirAktif = DB::table('riwayat_penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
+        $kasirAktif = DB::table('penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
             ->where('status_penugasan', 'aktif')->first();
-        $riwayatStatus = DB::table('riwayat_perubahan_status_laundry')->where('nomor_urutan_transaksi', $transaksi->getKey())->orderByDesc('waktu_perubahan')->get();
-        $riwayatPenugasan = DB::table('riwayat_penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())->orderByDesc('waktu_penugasan')->get();
-        $riwayatEstimasi = DB::table('riwayat_perubahan_estimasi')->where('nomor_urutan_transaksi', $transaksi->getKey())->orderByDesc('waktu_perubahan')->get();
+        $riwayatStatus = DB::table('riwayat_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())->where('jenis_peristiwa', 'status_laundry')->orderByDesc('waktu_perubahan')->get();
+        $riwayatPenugasan = DB::table('penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())->orderByDesc('waktu_penugasan')->get();
+        $riwayatEstimasi = DB::table('riwayat_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())->where('jenis_peristiwa', 'estimasi')->orderByDesc('waktu_perubahan')->get();
         $nomorPengguna = collect([$transaksi->nomor_pengguna_pembuat])
             ->merge($riwayatStatus->pluck('nomor_pengguna_pengubah'))
-            ->merge($riwayatPenugasan->pluck('nomor_pengguna_kasir_yang_ditugaskan'))
-            ->merge($riwayatPenugasan->pluck('nomor_pengguna_admin_pemberi_penugasan'))
-            ->merge($riwayatPenugasan->pluck('nomor_pengguna_admin_pencabut_penugasan'))
+            ->merge($riwayatPenugasan->pluck('nomor_pengguna_kasir'))
+            ->merge($riwayatPenugasan->pluck('nomor_pengguna_admin_pemberi'))
+            ->merge($riwayatPenugasan->pluck('nomor_pengguna_admin_pencabut'))
             ->merge($riwayatEstimasi->pluck('nomor_pengguna_pengubah'))->filter()->unique();
 
         return view('transaksi.selesai', [
@@ -240,7 +243,7 @@ class OperasionalTransaksiController extends Controller
             'rincian' => DB::table('rincian_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())->get(),
             'pembuat' => Pengguna::query()->find($transaksi->nomor_pengguna_pembuat),
             'kasirAktif' => $kasirAktif,
-            'kasirAktifNama' => $kasirAktif ? Pengguna::query()->find($kasirAktif->nomor_pengguna_kasir_yang_ditugaskan)?->nama_lengkap : null,
+            'kasirAktifNama' => $kasirAktif ? Pengguna::query()->find($kasirAktif->nomor_pengguna_kasir)?->nama_lengkap : null,
             'riwayatStatus' => $riwayatStatus,
             'riwayatPenugasan' => $riwayatPenugasan,
             'riwayatEstimasi' => $riwayatEstimasi,
@@ -274,7 +277,7 @@ class OperasionalTransaksiController extends Controller
 
     private function kasirDitugaskan(Transaksi $transaksi, Pengguna $pengguna): bool
     {
-        return DB::table('riwayat_penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
+        return DB::table('penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
             ->where('nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey())->where('status_penugasan', 'aktif')->exists();
     }
 

@@ -56,7 +56,7 @@ class PembayaranTest extends TestCase
             $t->unsignedBigInteger('nomor_urutan_transaksi');
             $t->unsignedBigInteger('jumlah_tagihan_dibayar_rupiah');
             $t->unsignedBigInteger('uang_diterima_rupiah');
-            $t->unsignedBigInteger('uang_kembalian_rupiah');
+            $t->unsignedBigInteger('uang_kembalian_rupiah')->nullable();
             $t->string('metode_pembayaran', 12)->default('tunai');
             $t->unsignedBigInteger('nomor_pengguna_penerima_uang');
             $t->unsignedBigInteger('nomor_pengguna_pencatat_pembayaran');
@@ -67,20 +67,43 @@ class PembayaranTest extends TestCase
             $t->dateTime('dibuat_pada')->useCurrent();
             $t->dateTime('diperbarui_pada')->nullable();
         });
-        Schema::create('riwayat_penugasan_transaksi', function ($t): void {
-            $t->bigIncrements('nomor_riwayat_penugasan');
+        Schema::create('penugasan_transaksi', function ($t): void {
+            $t->bigIncrements('nomor_penugasan_transaksi');
             $t->unsignedBigInteger('nomor_urutan_transaksi');
-            $t->unsignedBigInteger('nomor_pengguna_kasir_yang_ditugaskan');
-            $t->string('sumber_penugasan', 30);
-            $t->unsignedBigInteger('nomor_pengguna_admin_pemberi_penugasan')->nullable();
+            $t->unsignedBigInteger('nomor_pengguna_kasir');
+            $t->unsignedBigInteger('nomor_pengguna_admin_pemberi');
             $t->dateTime('waktu_penugasan');
-            $t->unsignedBigInteger('nomor_pengguna_admin_pencabut_penugasan')->nullable();
-            $t->dateTime('waktu_pencabutan_penugasan')->nullable();
-            $t->text('alasan_perubahan_penugasan')->nullable();
+            $t->unsignedBigInteger('nomor_pengguna_admin_pencabut')->nullable();
+            $t->dateTime('waktu_pencabutan')->nullable();
+            $t->text('alasan_pencabutan')->nullable();
             $t->string('status_penugasan', 20)->default('aktif');
             $t->unsignedBigInteger('nomor_transaksi_penugasan_aktif')->nullable()->unique();
             $t->dateTime('dibuat_pada')->useCurrent();
             $t->dateTime('diperbarui_pada')->nullable();
+        });
+        Schema::create('catatan_aktivitas_pengguna', function ($t): void {
+            $t->bigIncrements('nomor_catatan_aktivitas');
+            $t->unsignedBigInteger('nomor_pengguna_pelaku')->nullable();
+            $t->string('nama_tindakan', 100);
+            $t->string('jenis_data_sasaran', 100);
+            $t->unsignedBigInteger('nomor_data_sasaran')->nullable();
+            $t->unsignedBigInteger('nomor_urutan_transaksi_terkait')->nullable();
+            $t->unsignedBigInteger('nomor_pembayaran_terkait')->nullable();
+            $t->unsignedBigInteger('nomor_pengguna_kasir_penerima_uang')->nullable();
+            $t->unsignedBigInteger('jumlah_uang_diterima_rupiah')->nullable();
+            $t->dateTime('waktu_penerimaan_sebenarnya')->nullable();
+            $t->string('referensi_catatan_insiden', 100)->nullable();
+            $t->text('hasil_pemeriksaan')->nullable();
+            $t->string('status_pembayaran_sebelumnya', 16)->nullable();
+            $t->string('status_pembayaran_sesudahnya', 16)->nullable();
+            $t->unsignedBigInteger('jumlah_rupiah_sebelumnya')->nullable();
+            $t->unsignedBigInteger('jumlah_rupiah_sesudahnya')->nullable();
+            $t->string('kode_pengecualian_koreksi', 30)->nullable();
+            $t->text('alasan_tindakan')->nullable();
+            $t->json('data_sebelumnya')->nullable();
+            $t->json('data_sesudahnya')->nullable();
+            $t->string('nomor_permintaan', 100)->nullable();
+            $t->dateTime('waktu_aktivitas');
         });
         Schema::create('riwayat_koreksi_pembayaran', function ($t): void {
             $t->bigIncrements('nomor_riwayat_koreksi_pembayaran');
@@ -271,14 +294,14 @@ class PembayaranTest extends TestCase
         $transaksi = $this->transaksi($kasir);
         $key = (string) Str::uuid();
         $this->actingAs($admin)->post(route('admin.pembayaran.rekonsiliasi', $transaksi), ['nomor_pengguna_kasir_penerima_uang' => $kasir->getKey(), 'jumlah_uang_diterima_rupiah' => 12000, 'kunci_pencegah_pencatatan_pembayaran_ganda' => $key, 'alasan_pemeriksaan' => 'Catatan belum tersimpan', 'hasil_pemeriksaan' => 'Uang diterima terkonfirmasi'])->assertRedirect();
-        $catatan = DB::table('catatan_rekonsiliasi_pembayaran')->first();
+        $catatan = DB::table('catatan_aktivitas_pengguna')->where('nama_tindakan', 'pembayaran_direkonsiliasi')->first();
         $this->assertSame($kasir->getKey(), $catatan->nomor_pengguna_kasir_penerima_uang);
-        $this->assertSame($admin->getKey(), $catatan->nomor_pengguna_admin_pemeriksa);
+        $this->assertSame($admin->getKey(), $catatan->nomor_pengguna_pelaku);
         $this->assertSame('lunas', DB::table('transaksi')->value('status_pembayaran'));
         $pembayaran = DB::table('pembayaran')->first();
         $this->assertSame($kasir->getKey(), $pembayaran->nomor_pengguna_penerima_uang);
         $this->assertSame($admin->getKey(), $pembayaran->nomor_pengguna_pencatat_pembayaran);
-        $this->assertSame($pembayaran->nomor_pembayaran, $catatan->nomor_pembayaran);
+        $this->assertSame($pembayaran->nomor_pembayaran, $catatan->nomor_pembayaran_terkait);
         $this->assertSame($key, $catatan->referensi_catatan_insiden);
     }
 
@@ -301,10 +324,10 @@ class PembayaranTest extends TestCase
             'hasil_pemeriksaan' => 'Pembayaran tersimpan ditemukan dengan kunci yang sama',
         ])->assertSessionHas('status', 'Rekonsiliasi berhasil dikaitkan dengan catatan pembayaran yang tersimpan.');
 
-        $catatan = DB::table('catatan_rekonsiliasi_pembayaran')->first();
-        $this->assertSame($nomorPembayaran, $catatan->nomor_pembayaran);
+        $catatan = DB::table('catatan_aktivitas_pengguna')->where('nama_tindakan', 'pembayaran_direkonsiliasi')->first();
+        $this->assertSame($nomorPembayaran, $catatan->nomor_pembayaran_terkait);
         $this->assertSame($kasir->getKey(), $catatan->nomor_pengguna_kasir_penerima_uang);
-        $this->assertSame($admin->getKey(), $catatan->nomor_pengguna_admin_pemeriksa);
+        $this->assertSame($admin->getKey(), $catatan->nomor_pengguna_pelaku);
         $this->assertSame(1, DB::table('pembayaran')->count());
         $this->assertSame('lunas', DB::table('transaksi')->value('status_pembayaran'));
     }
@@ -319,7 +342,7 @@ class PembayaranTest extends TestCase
         $this->assertSame('sudah_diambil', DB::table('transaksi')->value('status_laundry'));
         $this->assertSame('belum_dibayar', DB::table('transaksi')->value('status_pembayaran'));
         $this->assertSame('dikoreksi', DB::table('pembayaran')->where('nomor_pembayaran', $p)->value('status_catatan_pembayaran'));
-        $this->assertSame('G1-D3', DB::table('riwayat_koreksi_pembayaran')->value('kode_pengecualian_koreksi'));
+        $this->assertSame('G1-D3', DB::table('catatan_aktivitas_pengguna')->where('nama_tindakan', 'pembayaran_dikoreksi')->value('kode_pengecualian_koreksi'));
         $this->post(route('admin.pembayaran.koreksi', $transaksi), ['alasan_koreksi' => ''])->assertSessionHasErrors('alasan_koreksi');
     }
 

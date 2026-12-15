@@ -2,13 +2,13 @@
 
 namespace Database\Factories;
 
-use App\Models\User;
+use App\Models\Pengguna;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * @extends Factory<User>
+ * @extends Factory<Pengguna>
  */
 class UserFactory extends Factory
 {
@@ -25,11 +25,14 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
-            'remember_token' => Str::random(10),
+            'nama_lengkap' => fake()->name(),
+            'nama_pengguna' => fake()->unique()->userName(),
+            'alamat_surel' => fake()->unique()->safeEmail(),
+            'nilai_hash_kata_sandi' => static::$password ??= Hash::make('password'),
+            'peran_pengguna' => 'kasir',
+            'status_akun_aktif' => true,
+            'wajib_ganti_kata_sandi' => false,
+            'token_pengingat_sesi' => Str::random(10),
         ];
     }
 
@@ -39,7 +42,7 @@ class UserFactory extends Factory
     public function unverified(): static
     {
         return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
+            'alamat_surel_terverifikasi_pada' => null,
         ]);
     }
 }

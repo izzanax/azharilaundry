@@ -16,7 +16,6 @@ class PenerbitanNota extends Model
         'nomor_urutan_transaksi',
         'jenis_nota',
         'nomor_terbitan',
-        'penanda_nota_salinan',
         'nomor_pengguna_peminta',
         'waktu_permintaan_cetak',
         'ukuran_kertas',

@@ -69,7 +69,6 @@ class NotaController extends Controller
                 'nomor_urutan_transaksi' => $transaksi->getKey(),
                 'jenis_nota' => $jenis,
                 'nomor_terbitan' => $nomor,
-                'penanda_nota_salinan' => $nomor > 1,
                 'nomor_pengguna_peminta' => $request->user()->getKey(),
                 'waktu_permintaan_cetak' => $waktu,
                 'ukuran_kertas' => '80mm',
@@ -153,11 +152,9 @@ class NotaController extends Controller
 
     private function buatSnapshot(Transaksi $transaksi, string $jenis, bool $kunciBaris = false): array
     {
-        $queryPelanggan = DB::table('pelanggan')->where('nomor_pelanggan', $transaksi->nomor_pelanggan);
         $queryPembuat = Pengguna::query()->whereKey($transaksi->nomor_pengguna_pembuat);
-        $pelanggan = ($kunciBaris ? $queryPelanggan->lockForUpdate() : $queryPelanggan)->first();
         $pembuat = ($kunciBaris ? $queryPembuat->lockForUpdate() : $queryPembuat)->first();
-        abort_unless($pelanggan && $pembuat, 409, 'Data snapshot transaksi tidak lengkap.');
+        abort_unless($pembuat, 409, 'Data snapshot transaksi tidak lengkap.');
 
         $queryRincian = DB::table('rincian_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
             ->orderBy('nomor_rincian_transaksi');
@@ -177,8 +174,8 @@ class NotaController extends Controller
             ->timezone('Asia/Jakarta')->format('Y-m-d H:i:s');
         $snapshot = [
             'identitas_bisnis' => 'Azharilaundry',
-            'nomor_pelanggan' => (int) $transaksi->nomor_pelanggan,
-            'kode_pelanggan' => $pelanggan->kode_pelanggan,
+            'nomor_pelanggan' => (int) ($transaksi->nomor_pelanggan_asal ?? 0),
+            'kode_pelanggan' => $transaksi->kode_pelanggan,
             'nama_pelanggan' => $transaksi->nama_pelanggan_saat_transaksi,
             'nomor_telepon_pelanggan' => $transaksi->nomor_telepon_pelanggan_saat_transaksi,
             'kode_transaksi' => $transaksi->kode_transaksi,
@@ -239,7 +236,7 @@ class NotaController extends Controller
         }
         $pembuatAktif = (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey()
             && $transaksi->status_laundry !== 'sudah_diambil';
-        $ditugaskan = DB::table('riwayat_penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
+        $ditugaskan = DB::table('penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
             ->where('nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey())->where('status_penugasan', 'aktif')->exists();
 
         return $pembuatAktif || $ditugaskan;

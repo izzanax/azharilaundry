@@ -16,17 +16,11 @@ class AdminPenggunaController extends Controller
 {
     private const REFERENSI_PENGGUNA = [
         'bantuan_penggantian_kata_sandi_kasir' => ['nomor_pengguna_kasir', 'nomor_pengguna_admin_penerbit'],
-        'catatan_aktivitas_pengguna' => ['nomor_pengguna_pelaku'],
-        'catatan_operasional' => ['nomor_pengguna_pencatat'],
-        'catatan_rekonsiliasi_pembayaran' => ['nomor_pengguna_admin_pemeriksa', 'nomor_pengguna_kasir_penerima_uang'],
-        'pelanggan' => ['nomor_pengguna_pembuat'],
+        'catatan_aktivitas_pengguna' => ['nomor_pengguna_pelaku', 'nomor_pengguna_kasir_penerima_uang'],
         'pembayaran' => ['nomor_pengguna_pencatat_pembayaran', 'nomor_pengguna_penerima_uang'],
         'penerbitan_nota' => ['nomor_pengguna_peminta'],
-        'riwayat_koreksi_pembayaran' => ['nomor_pengguna_pengoreksi'],
-        'riwayat_penugasan_transaksi' => ['nomor_pengguna_admin_pemberi_penugasan', 'nomor_pengguna_admin_pencabut_penugasan', 'nomor_pengguna_kasir_yang_ditugaskan'],
-        'riwayat_perubahan_data_pelanggan' => ['nomor_pengguna_pengubah'],
-        'riwayat_perubahan_estimasi' => ['nomor_pengguna_pengubah'],
-        'riwayat_perubahan_status_laundry' => ['nomor_pengguna_pengubah'],
+        'penugasan_transaksi' => ['nomor_pengguna_admin_pemberi', 'nomor_pengguna_admin_pencabut', 'nomor_pengguna_kasir'],
+        'riwayat_transaksi' => ['nomor_pengguna_pengubah'],
         'transaksi' => ['nomor_pengguna_kasir_penanggung_jawab', 'nomor_pengguna_pembuat', 'nomor_pengguna_pencatat'],
     ];
 

@@ -51,7 +51,7 @@ class DashboardController extends Controller
         }
 
         $daftar = $daftar->orderBy('t.tanggal_estimasi_selesai')->orderByDesc('t.waktu_transaksi')->limit(8)->get();
-        $penugasanAktif = $kasir ? null : DB::table('riwayat_penugasan_transaksi')->where('status_penugasan', 'aktif')->distinct()->count('nomor_urutan_transaksi');
+        $penugasanAktif = $kasir ? null : DB::table('penugasan_transaksi')->where('status_penugasan', 'aktif')->distinct()->count('nomor_urutan_transaksi');
 
         return view('dashboard', compact(
             'pengguna', 'kasir', 'ringkasan', 'ringkasanHariIni', 'ringkasanBulanIni',
@@ -67,9 +67,9 @@ class DashboardController extends Controller
                 $q->where(function (Builder $milik) use ($pengguna): void {
                     $milik->where('t.nomor_pengguna_pembuat', $pengguna->getKey())->where('t.status_laundry', '!=', 'sudah_diambil');
                 })->orWhereExists(function (Builder $penugasan) use ($pengguna): void {
-                    $penugasan->selectRaw('1')->from('riwayat_penugasan_transaksi as rp')
+                    $penugasan->selectRaw('1')->from('penugasan_transaksi as rp')
                         ->whereColumn('rp.nomor_urutan_transaksi', 't.nomor_urutan_transaksi')
-                        ->where('rp.nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey())
+                        ->where('rp.nomor_pengguna_kasir', $pengguna->getKey())
                         ->where('rp.status_penugasan', 'aktif');
                 });
             });
@@ -81,7 +81,8 @@ class DashboardController extends Controller
     private function querySelesai(Pengguna $pengguna): Builder
     {
         return DB::table('transaksi as t')
-            ->joinSub(DB::table('riwayat_perubahan_status_laundry as rs')
+            ->joinSub(DB::table('riwayat_transaksi as rs')
+                ->where('rs.jenis_peristiwa', 'status_laundry')
                 ->where('rs.status_sesudahnya', 'sudah_diambil')
                 ->select('rs.nomor_urutan_transaksi')->selectRaw('MAX(rs.waktu_perubahan) as waktu_selesai')
                 ->groupBy('rs.nomor_urutan_transaksi'), 'selesai', 'selesai.nomor_urutan_transaksi', '=', 't.nomor_urutan_transaksi')
@@ -89,9 +90,9 @@ class DashboardController extends Controller
             ->where(function (Builder $q) use ($pengguna): void {
                 $q->where('t.nomor_pengguna_pembuat', $pengguna->getKey())
                     ->orWhereExists(function (Builder $p) use ($pengguna): void {
-                        $p->selectRaw('1')->from('riwayat_penugasan_transaksi as rp')
+                        $p->selectRaw('1')->from('penugasan_transaksi as rp')
                             ->whereColumn('rp.nomor_urutan_transaksi', 't.nomor_urutan_transaksi')
-                            ->where('rp.nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey());
+                            ->where('rp.nomor_pengguna_kasir', $pengguna->getKey());
                     });
             });
     }
@@ -101,9 +102,9 @@ class DashboardController extends Controller
         return DB::table('transaksi as t')->where(function (Builder $q) use ($pengguna): void {
             $q->where('t.nomor_pengguna_pembuat', $pengguna->getKey())
                 ->orWhereExists(function (Builder $p) use ($pengguna): void {
-                    $p->selectRaw('1')->from('riwayat_penugasan_transaksi as rp')
+                    $p->selectRaw('1')->from('penugasan_transaksi as rp')
                         ->whereColumn('rp.nomor_urutan_transaksi', 't.nomor_urutan_transaksi')
-                        ->where('rp.nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey());
+                        ->where('rp.nomor_pengguna_kasir', $pengguna->getKey());
                 });
         });
     }

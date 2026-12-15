@@ -37,6 +37,8 @@ class PembayaranController extends Controller
                 $terkunci = Transaksi::query()->whereKey($transaksi->getKey())->lockForUpdate()->firstOrFail();
                 $ulang = Pembayaran::query()->where('kunci_pencegah_pencatatan_pembayaran_ganda', $kunci)->first();
                 if ($ulang) {
+                    abort_unless((int) $ulang->nomor_urutan_transaksi === (int) $terkunci->getKey(), 409);
+                    abort_unless($ulang->status_catatan_pembayaran === 'sah', 409);
                     return $ulang;
                 }
                 if ($terkunci->status_pembayaran !== 'belum_dibayar') {
@@ -48,18 +50,21 @@ class PembayaranController extends Controller
                     throw ValidationException::withMessages(['uang_diterima_rupiah' => 'Uang yang diterima harus sama dengan atau melebihi tagihan.']);
                 }
 
-                $pembayaran = Pembayaran::query()->create([
+                $pembayaranData = [
                     'nomor_urutan_transaksi' => $terkunci->getKey(),
                     'jumlah_tagihan_dibayar_rupiah' => $tagihan,
                     'uang_diterima_rupiah' => $diterima,
-                    'uang_kembalian_rupiah' => $diterima - $tagihan,
                     'metode_pembayaran' => 'tunai',
                     'nomor_pengguna_penerima_uang' => $request->user()->getKey(),
                     'nomor_pengguna_pencatat_pembayaran' => $request->user()->getKey(),
                     'waktu_penerimaan_uang' => now('UTC'),
                     'status_catatan_pembayaran' => 'sah',
                     'kunci_pencegah_pencatatan_pembayaran_ganda' => $kunci,
-                ]);
+                ];
+                if (DB::connection()->getDriverName() === 'sqlite') {
+                    $pembayaranData['uang_kembalian_rupiah'] = $diterima - $tagihan;
+                }
+                $pembayaran = Pembayaran::query()->create($pembayaranData);
                 $terkunci->status_pembayaran = 'lunas';
                 $terkunci->save();
 
@@ -101,26 +106,39 @@ class PembayaranController extends Controller
             'alasan_pemeriksaan' => ['required', 'string'],
             'hasil_pemeriksaan' => ['required', 'string'],
         ]);
+        $kasirPenerima = Pengguna::query()
+            ->whereKey((int) $data['nomor_pengguna_kasir_penerima_uang'])
+            ->where('peran_pengguna', Pengguna::PERAN_KASIR)
+            ->where('status_akun_aktif', true)
+            ->first();
+        if (! $kasirPenerima) {
+            throw ValidationException::withMessages([
+                'nomor_pengguna_kasir_penerima_uang' => 'Penerima uang harus akun Kasir yang aktif.',
+            ]);
+        }
         $pembayaran = DB::transaction(function () use ($request, $transaksi, $data): ?Pembayaran {
             $terkunci = Transaksi::query()->whereKey($transaksi->getKey())->lockForUpdate()->firstOrFail();
             $sudahAda = Pembayaran::query()->where('kunci_pencegah_pencatatan_pembayaran_ganda', $data['kunci_pencegah_pencatatan_pembayaran_ganda'])->first();
             if ($sudahAda) {
                 abort_unless((int) $sudahAda->nomor_urutan_transaksi === (int) $terkunci->getKey(), 409);
                 abort_unless($sudahAda->status_catatan_pembayaran === 'sah' && $terkunci->status_pembayaran === 'lunas', 409);
-                $catatanAda = DB::table('catatan_rekonsiliasi_pembayaran')
+                $catatanAda = DB::table('catatan_aktivitas_pengguna')
+                    ->where('nama_tindakan', 'pembayaran_direkonsiliasi')
                     ->where('referensi_catatan_insiden', $data['kunci_pencegah_pencatatan_pembayaran_ganda'])->exists();
                 if (! $catatanAda) {
-                    DB::table('catatan_rekonsiliasi_pembayaran')->insert([
-                        'nomor_urutan_transaksi' => $terkunci->getKey(),
-                        'nomor_pembayaran' => $sudahAda->getKey(),
+                    DB::table('catatan_aktivitas_pengguna')->insert([
+                        'nomor_pengguna_pelaku' => $request->user()->getKey(),
+                        'nama_tindakan' => 'pembayaran_direkonsiliasi',
+                        'jenis_data_sasaran' => 'pembayaran',
+                        'nomor_data_sasaran' => $sudahAda->getKey(),
+                        'nomor_pembayaran_terkait' => $sudahAda->getKey(),
                         'nomor_pengguna_kasir_penerima_uang' => $sudahAda->nomor_pengguna_penerima_uang,
-                        'nomor_pengguna_admin_pemeriksa' => $request->user()->getKey(),
                         'jumlah_uang_diterima_rupiah' => $sudahAda->uang_diterima_rupiah,
                         'waktu_penerimaan_sebenarnya' => $sudahAda->waktu_penerimaan_uang,
                         'referensi_catatan_insiden' => $data['kunci_pencegah_pencatatan_pembayaran_ganda'],
-                        'alasan_pemeriksaan' => $data['alasan_pemeriksaan'],
+                        'alasan_tindakan' => $data['alasan_pemeriksaan'],
                         'hasil_pemeriksaan' => $data['hasil_pemeriksaan'],
-                        'dicatat_pada' => now('UTC'),
+                        'waktu_aktivitas' => now('UTC'),
                     ]);
                 }
 
@@ -130,32 +148,38 @@ class PembayaranController extends Controller
             $jumlah = (int) $data['jumlah_uang_diterima_rupiah'];
             abort_if($jumlah < (int) $terkunci->total_tagihan_rupiah, 422, 'Nominal rekonsiliasi kurang dari tagihan.');
 
-            $pembayaran = Pembayaran::query()->create([
+            $pembayaranData = [
                 'nomor_urutan_transaksi' => $terkunci->getKey(),
                 'jumlah_tagihan_dibayar_rupiah' => $terkunci->total_tagihan_rupiah,
                 'uang_diterima_rupiah' => $jumlah,
-                'uang_kembalian_rupiah' => $jumlah - (int) $terkunci->total_tagihan_rupiah,
                 'metode_pembayaran' => 'tunai',
                 'nomor_pengguna_penerima_uang' => $data['nomor_pengguna_kasir_penerima_uang'],
                 'nomor_pengguna_pencatat_pembayaran' => $request->user()->getKey(),
                 'waktu_penerimaan_uang' => now('UTC'),
                 'status_catatan_pembayaran' => 'sah',
                 'kunci_pencegah_pencatatan_pembayaran_ganda' => $data['kunci_pencegah_pencatatan_pembayaran_ganda'],
-            ]);
+            ];
+            if (DB::connection()->getDriverName() === 'sqlite') {
+                $pembayaranData['uang_kembalian_rupiah'] = $jumlah - (int) $terkunci->total_tagihan_rupiah;
+            }
+            $pembayaran = Pembayaran::query()->create($pembayaranData);
             $terkunci->status_pembayaran = 'lunas';
             $terkunci->save();
 
-            DB::table('catatan_rekonsiliasi_pembayaran')->insert([
-                'nomor_urutan_transaksi' => $terkunci->getKey(),
-                'nomor_pembayaran' => $pembayaran->getKey(),
+            DB::table('catatan_aktivitas_pengguna')->insert([
+                'nomor_pengguna_pelaku' => $request->user()->getKey(),
+                'nama_tindakan' => 'pembayaran_direkonsiliasi',
+                'jenis_data_sasaran' => 'pembayaran',
+                'nomor_data_sasaran' => $pembayaran->getKey(),
+                'nomor_urutan_transaksi_terkait' => $terkunci->getKey(),
+                'nomor_pembayaran_terkait' => $pembayaran->getKey(),
                 'nomor_pengguna_kasir_penerima_uang' => $data['nomor_pengguna_kasir_penerima_uang'],
-                'nomor_pengguna_admin_pemeriksa' => $request->user()->getKey(),
                 'jumlah_uang_diterima_rupiah' => $jumlah,
                 'waktu_penerimaan_sebenarnya' => now('UTC'),
                 'referensi_catatan_insiden' => $data['kunci_pencegah_pencatatan_pembayaran_ganda'],
-                'alasan_pemeriksaan' => $data['alasan_pemeriksaan'],
+                'alasan_tindakan' => $data['alasan_pemeriksaan'],
                 'hasil_pemeriksaan' => $data['hasil_pemeriksaan'],
-                'dicatat_pada' => now('UTC'),
+                'waktu_aktivitas' => now('UTC'),
             ]);
 
             return $pembayaran;
@@ -184,16 +208,20 @@ class PembayaranController extends Controller
                 ->where('status_catatan_pembayaran', 'sah')->lockForUpdate()->firstOrFail();
             $pembayaran->status_catatan_pembayaran = 'dikoreksi';
             $pembayaran->save();
-            DB::table('riwayat_koreksi_pembayaran')->insert([
-                'nomor_pembayaran' => $pembayaran->getKey(),
+            DB::table('catatan_aktivitas_pengguna')->insert([
+                'nomor_pengguna_pelaku' => $request->user()->getKey(),
+                'nama_tindakan' => 'pembayaran_dikoreksi',
+                'jenis_data_sasaran' => 'pembayaran',
+                'nomor_data_sasaran' => $pembayaran->getKey(),
+                'nomor_urutan_transaksi_terkait' => $terkunci->getKey(),
+                'nomor_pembayaran_terkait' => $pembayaran->getKey(),
                 'status_pembayaran_sebelumnya' => 'lunas',
                 'status_pembayaran_sesudahnya' => 'belum_dibayar',
                 'jumlah_rupiah_sebelumnya' => $pembayaran->jumlah_tagihan_dibayar_rupiah,
                 'jumlah_rupiah_sesudahnya' => 0,
-                'alasan_koreksi' => $data['alasan_koreksi'],
+                'alasan_tindakan' => $data['alasan_koreksi'],
                 'kode_pengecualian_koreksi' => 'G1-D3',
-                'nomor_pengguna_pengoreksi' => $request->user()->getKey(),
-                'waktu_koreksi' => now('UTC'),
+                'waktu_aktivitas' => now('UTC'),
             ]);
             $terkunci->status_pembayaran = 'belum_dibayar';
             $terkunci->save();
@@ -206,8 +234,8 @@ class PembayaranController extends Controller
     {
         abort_unless($pengguna->peran_pengguna === Pengguna::PERAN_KASIR, 403);
         $pembuat = (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey();
-        $ditugaskan = DB::table('riwayat_penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
-            ->where('nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey())->where('status_penugasan', 'aktif')->exists();
+        $ditugaskan = DB::table('penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
+            ->where('nomor_pengguna_kasir', $pengguna->getKey())->where('status_penugasan', 'aktif')->exists();
         abort_unless($pembuat || $ditugaskan, 403);
     }
 

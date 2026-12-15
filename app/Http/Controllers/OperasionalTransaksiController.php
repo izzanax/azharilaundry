@@ -29,10 +29,17 @@ class OperasionalTransaksiController extends Controller
                 $query->where(function (Builder $milik) use ($pengguna): void {
                     $milik->where('nomor_pengguna_pembuat', $pengguna->getKey())
                         ->where('status_laundry', '!=', 'sudah_diambil');
-                })->orWhereIn('nomor_urutan_transaksi', DB::table('penugasan_transaksi')
-                    ->select('nomor_urutan_transaksi')
-                    ->where('nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey())
-                    ->where('status_penugasan', 'aktif'));
+                })->orWhereExists(function ($penugasan) use ($pengguna): void {
+                    $penugasan->selectRaw('1')
+                        ->from('penugasan_transaksi')
+                        ->whereColumn('penugasan_transaksi.nomor_urutan_transaksi', 'transaksi.nomor_urutan_transaksi')
+                        ->where('penugasan_transaksi.nomor_pengguna_kasir', $pengguna->getKey())
+                        ->where('penugasan_transaksi.status_penugasan', 'aktif')
+                        ->where(function ($sumber): void {
+                            $sumber->where('penugasan_transaksi.sumber_penugasan', 'admin')
+                                ->orWhere('transaksi.status_laundry', '!=', 'sudah_diambil');
+                        });
+                });
                 if ($nomor !== null && $nomor !== '') {
                     $query->orWhere(function (Builder $lintas) use ($nomor): void {
                         $lintas->where('kode_transaksi', $nomor)
@@ -135,23 +142,27 @@ class OperasionalTransaksiController extends Controller
             $terkunci = Transaksi::query()->whereKey($transaksi->getKey())->lockForUpdate()->firstOrFail();
             $aktif = DB::table('penugasan_transaksi')->where('nomor_urutan_transaksi', $terkunci->getKey())
                 ->where('status_penugasan', 'aktif')->lockForUpdate()->first();
-            if ($aktif && (int) $aktif->nomor_pengguna_kasir === (int) $kasir->getKey()) {
+            if ($aktif && $aktif->sumber_penugasan === 'admin' && (int) $aktif->nomor_pengguna_kasir === (int) $kasir->getKey()) {
                 return false;
             }
+            $waktu = now('UTC');
             if ($aktif) {
                 DB::table('penugasan_transaksi')->where('nomor_penugasan_transaksi', $aktif->nomor_penugasan_transaksi)->update([
                     'status_penugasan' => 'digantikan',
                     'nomor_pengguna_admin_pencabut' => $admin->getKey(),
-                    'waktu_pencabutan' => now('UTC'),
+                    'waktu_pencabutan' => $waktu,
                     'alasan_pencabutan' => $data['alasan_perubahan_penugasan'] ?? null,
+                    'diperbarui_pada' => $waktu,
                 ]);
             }
             DB::table('penugasan_transaksi')->insert([
                 'nomor_urutan_transaksi' => $terkunci->getKey(),
                 'nomor_pengguna_kasir' => $kasir->getKey(),
+                'sumber_penugasan' => 'admin',
                 'nomor_pengguna_admin_pemberi' => $admin->getKey(),
-                'waktu_penugasan' => now('UTC'),
+                'waktu_penugasan' => $waktu,
                 'status_penugasan' => 'aktif',
+                'dibuat_pada' => $waktu,
             ]);
             $terkunci->nomor_pengguna_kasir_penanggung_jawab = $kasir->getKey();
             $terkunci->save();
@@ -173,11 +184,13 @@ class OperasionalTransaksiController extends Controller
             if (! $aktif) {
                 return false;
             }
+            $waktu = now('UTC');
             DB::table('penugasan_transaksi')->where('nomor_penugasan_transaksi', $aktif->nomor_penugasan_transaksi)->update([
                 'status_penugasan' => 'dicabut',
                 'nomor_pengguna_admin_pencabut' => $admin->getKey(),
-                'waktu_pencabutan' => now('UTC'),
+                'waktu_pencabutan' => $waktu,
                 'alasan_pencabutan' => $data['alasan_perubahan_penugasan'] ?? null,
+                'diperbarui_pada' => $waktu,
             ]);
             $terkunci->nomor_pengguna_kasir_penanggung_jawab = null;
             $terkunci->save();
@@ -277,8 +290,15 @@ class OperasionalTransaksiController extends Controller
 
     private function kasirDitugaskan(Transaksi $transaksi, Pengguna $pengguna): bool
     {
-        return DB::table('penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
-            ->where('nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey())->where('status_penugasan', 'aktif')->exists();
+        return DB::table('penugasan_transaksi')
+            ->where('nomor_urutan_transaksi', $transaksi->getKey())
+            ->where('nomor_pengguna_kasir', $pengguna->getKey())
+            ->where('status_penugasan', 'aktif')
+            ->when(
+                $transaksi->status_laundry === 'sudah_diambil',
+                fn ($query) => $query->where('sumber_penugasan', 'admin'),
+            )
+            ->exists();
     }
 
     private function awalRentangLimaHariUtc(): Carbon

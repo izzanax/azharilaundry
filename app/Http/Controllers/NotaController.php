@@ -236,8 +236,15 @@ class NotaController extends Controller
         }
         $pembuatAktif = (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey()
             && $transaksi->status_laundry !== 'sudah_diambil';
-        $ditugaskan = DB::table('penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
-            ->where('nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey())->where('status_penugasan', 'aktif')->exists();
+        $ditugaskan = DB::table('penugasan_transaksi')
+            ->where('nomor_urutan_transaksi', $transaksi->getKey())
+            ->where('nomor_pengguna_kasir', $pengguna->getKey())
+            ->where('status_penugasan', 'aktif')
+            ->when(
+                $transaksi->status_laundry === 'sudah_diambil',
+                fn ($query) => $query->where('sumber_penugasan', 'admin'),
+            )
+            ->exists();
 
         return $pembuatAktif || $ditugaskan;
     }

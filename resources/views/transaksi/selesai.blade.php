@@ -81,7 +81,7 @@
             </section>
         @endif
 
-        @if(auth()->user()->peran_pengguna === \App\Models\Pengguna::PERAN_KASIR && $transaksi->nomor_pengguna_pembuat !== auth()->id() && ! $kasirAktif)
+        @if(auth()->user()->peran_pengguna === \App\Models\Pengguna::PERAN_KASIR && $transaksi->nomor_pengguna_pembuat !== auth()->id() && (int) ($kasirAktif->nomor_pengguna_kasir ?? 0) !== (int) auth()->id())
             <p class="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">Anda hanya memiliki akses lihat untuk hasil pencarian nomor transaksi ini.</p>
         @endif
     </div>

@@ -21,7 +21,7 @@ class AdminPenggunaController extends Controller
         'penerbitan_nota' => ['nomor_pengguna_peminta'],
         'penugasan_transaksi' => ['nomor_pengguna_admin_pemberi', 'nomor_pengguna_admin_pencabut', 'nomor_pengguna_kasir'],
         'riwayat_transaksi' => ['nomor_pengguna_pengubah'],
-        'transaksi' => ['nomor_pengguna_kasir_penanggung_jawab', 'nomor_pengguna_pembuat', 'nomor_pengguna_pencatat'],
+        'transaksi' => ['nomor_pengguna_kasir_penanggung_jawab', 'nomor_pengguna_pembuat', 'nomor_pengguna_pembuat_pelanggan', 'nomor_pengguna_pencatat'],
     ];
 
     public function indeks(): View

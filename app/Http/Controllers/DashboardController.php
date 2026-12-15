@@ -70,7 +70,11 @@ class DashboardController extends Controller
                     $penugasan->selectRaw('1')->from('penugasan_transaksi as rp')
                         ->whereColumn('rp.nomor_urutan_transaksi', 't.nomor_urutan_transaksi')
                         ->where('rp.nomor_pengguna_kasir', $pengguna->getKey())
-                        ->where('rp.status_penugasan', 'aktif');
+                        ->where('rp.status_penugasan', 'aktif')
+                        ->where(function (Builder $sumber): void {
+                            $sumber->where('rp.sumber_penugasan', 'admin')
+                                ->orWhere('t.status_laundry', '!=', 'sudah_diambil');
+                        });
                 });
             });
         }

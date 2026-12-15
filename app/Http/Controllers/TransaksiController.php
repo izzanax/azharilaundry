@@ -99,7 +99,7 @@ class TransaksiController extends Controller
 
                 $kodeTransaksi = 'AZH-'.str_replace('-', '', $tanggal).'-'.str_pad((string) $urutan, 4, '0', STR_PAD_LEFT);
                 $waktu = now('UTC');
-                $transaksi = Transaksi::query()->create([
+                $transaksi = new Transaksi([
                     'kode_transaksi' => $kodeTransaksi,
                     'nomor_pelanggan_asal' => null,
                     'kode_pelanggan' => Str::lower(Str::random(32)),
@@ -120,10 +120,22 @@ class TransaksiController extends Controller
                     'nomor_telepon_pelanggan_saat_transaksi' => $data['nomor_telepon'],
                     'alamat_pelanggan_saat_transaksi' => $data['alamat_lengkap'],
                 ]);
+                $transaksi->nomor_pengguna_kasir_penanggung_jawab = $pengguna->getKey();
+                $transaksi->save();
 
                 foreach ($baris as $barisRincian) {
                     RincianTransaksi::query()->create(['nomor_urutan_transaksi' => $transaksi->getKey()] + $barisRincian);
                 }
+
+                DB::table('penugasan_transaksi')->insert([
+                    'nomor_urutan_transaksi' => $transaksi->getKey(),
+                    'nomor_pengguna_kasir' => $pengguna->getKey(),
+                    'sumber_penugasan' => 'otomatis_saat_dibuat',
+                    'nomor_pengguna_admin_pemberi' => null,
+                    'waktu_penugasan' => $waktu,
+                    'status_penugasan' => 'aktif',
+                    'dibuat_pada' => $waktu,
+                ]);
 
                 return $transaksi;
             }, 3);
@@ -151,7 +163,7 @@ class TransaksiController extends Controller
         if ($exception->connectionName === 'mysql') {
             return (int) ($exception->errorInfo[1] ?? 0) === 1062
                 && str_contains($pesan, 'Duplicate entry')
-                && preg_match("/for key ['`](?:[^'`]*\\.)?uq_transaksi_kunci_idempotensi['`]/i", $pesan) === 1;
+                && preg_match("/for key ['`](?:[^'`]*\\.)?uq_transaksi_idempotensi['`]/i", $pesan) === 1;
         }
 
         if ($exception->connectionName === 'sqlite') {

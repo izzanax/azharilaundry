@@ -31,6 +31,8 @@ class Transaksi extends Model
             'tanggal_estimasi_selesai' => 'date',
             'estimasi_dikunci_pada' => 'datetime',
             'waktu_pengambilan' => 'datetime',
+            'pelanggan_dibuat_pada' => 'datetime',
+            'pelanggan_diperbarui_pada' => 'datetime',
             'total_tagihan_rupiah' => 'integer',
         ];
     }

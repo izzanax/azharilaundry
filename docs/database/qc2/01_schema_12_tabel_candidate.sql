@@ -6,7 +6,7 @@
 -- sehingga tidak bergantung pada zona waktu server atau koneksi.
 --
 -- REVISI QC-2: desain kandidat berdasarkan audit source Laravel main @ 088ef3e dan temuan QC-1.
--- Target tepat 12 tabel fisik (11 domain + migrations). Hitungan statis saat disiapkan: 23 FK, 31 CHECK, 13 UNIQUE, 4 generated columns.
+-- Target tepat 12 tabel fisik (11 domain + migrations). Hitungan statis saat disiapkan: 23 FK, 36 CHECK, 13 UNIQUE, 4 generated columns.
 -- Ini BELUM FINAL sampai uji MySQL 8.0.30, migrasi dump asli, dan adaptasi Laravel lulus.
 -- Yang berubah hanya: NULL/NOT NULL, CHECK, index, dan constraint. Ringkasan:
 --   * Nilai enum pada VARCHAR dibandingkan dengan collation utf8mb4_0900_bin (NO PAD, peka huruf besar/kecil
@@ -286,7 +286,8 @@ CREATE TABLE `penugasan_transaksi` (
   `nomor_penugasan_transaksi` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `nomor_urutan_transaksi`    BIGINT UNSIGNED NOT NULL,
   `nomor_pengguna_kasir`      BIGINT UNSIGNED NOT NULL,
-  `nomor_pengguna_admin_pemberi` BIGINT UNSIGNED NOT NULL,
+  `sumber_penugasan`          VARCHAR(24) NOT NULL,
+  `nomor_pengguna_admin_pemberi` BIGINT UNSIGNED NULL,
   `waktu_penugasan`           DATETIME NOT NULL,
   `status_penugasan`          VARCHAR(10) NOT NULL DEFAULT 'aktif',
   `nomor_pengguna_admin_pencabut` BIGINT UNSIGNED NULL,
@@ -306,6 +307,10 @@ CREATE TABLE `penugasan_transaksi` (
   CONSTRAINT `fk_penugasan_transaksi_kasir` FOREIGN KEY (`nomor_pengguna_kasir`) REFERENCES `pengguna` (`nomor_pengguna`) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT `fk_penugasan_transaksi_pemberi` FOREIGN KEY (`nomor_pengguna_admin_pemberi`) REFERENCES `pengguna` (`nomor_pengguna`) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT `fk_penugasan_transaksi_pencabut` FOREIGN KEY (`nomor_pengguna_admin_pencabut`) REFERENCES `pengguna` (`nomor_pengguna`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT `chk_penugasan_transaksi_sumber` CHECK (`sumber_penugasan` COLLATE utf8mb4_0900_bin IN ('otomatis_saat_dibuat','admin')),
+  CONSTRAINT `chk_penugasan_transaksi_pemberi_sumber` CHECK (
+      (`sumber_penugasan` COLLATE utf8mb4_0900_bin = 'otomatis_saat_dibuat' AND `nomor_pengguna_admin_pemberi` IS NULL)
+      OR (`sumber_penugasan` COLLATE utf8mb4_0900_bin = 'admin' AND `nomor_pengguna_admin_pemberi` IS NOT NULL)),
   CONSTRAINT `chk_penugasan_transaksi_status` CHECK (`status_penugasan` COLLATE utf8mb4_0900_bin IN ('aktif','digantikan','dicabut')),
   CONSTRAINT `chk_penugasan_transaksi_urutan_waktu` CHECK (`waktu_pencabutan` IS NULL OR `waktu_pencabutan` >= `waktu_penugasan`),
   CONSTRAINT `chk_penugasan_transaksi_pencabutan_lengkap` CHECK (

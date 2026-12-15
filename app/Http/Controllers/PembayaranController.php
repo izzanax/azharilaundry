@@ -61,9 +61,6 @@ class PembayaranController extends Controller
                     'status_catatan_pembayaran' => 'sah',
                     'kunci_pencegah_pencatatan_pembayaran_ganda' => $kunci,
                 ];
-                if (DB::connection()->getDriverName() === 'sqlite') {
-                    $pembayaranData['uang_kembalian_rupiah'] = $diterima - $tagihan;
-                }
                 $pembayaran = Pembayaran::query()->create($pembayaranData);
                 $terkunci->status_pembayaran = 'lunas';
                 $terkunci->save();
@@ -159,9 +156,6 @@ class PembayaranController extends Controller
                 'status_catatan_pembayaran' => 'sah',
                 'kunci_pencegah_pencatatan_pembayaran_ganda' => $data['kunci_pencegah_pencatatan_pembayaran_ganda'],
             ];
-            if (DB::connection()->getDriverName() === 'sqlite') {
-                $pembayaranData['uang_kembalian_rupiah'] = $jumlah - (int) $terkunci->total_tagihan_rupiah;
-            }
             $pembayaran = Pembayaran::query()->create($pembayaranData);
             $terkunci->status_pembayaran = 'lunas';
             $terkunci->save();

@@ -14,38 +14,53 @@ final class AzharilaundrySchemaContract
      * @var array<string, list<string>>
      */
     private const TABLE_COLUMNS = [
+        'pengguna' => [
+            'nomor_pengguna', 'nama_lengkap', 'nama_pengguna', 'alamat_surel',
+            'nilai_hash_kata_sandi', 'peran_pengguna', 'status_akun_aktif',
+            'token_pengingat_sesi', 'dibuat_pada', 'diperbarui_pada',
+        ],
         'bantuan_penggantian_kata_sandi_kasir' => [
             'nomor_bantuan_penggantian_kata_sandi', 'nomor_pengguna_kasir',
-            'nomor_pengguna_admin_penerbit', 'nilai_hash_kode_penggantian',
+            'nomor_pengguna_penerbit', 'nilai_hash_kode_penggantian',
             'berlaku_sampai', 'digunakan_pada', 'dibatalkan_pada',
             'jumlah_percobaan_gagal', 'dibuat_pada', 'diperbarui_pada',
         ],
-        'catatan_aktivitas_pengguna' => [
-            'nomor_catatan_aktivitas', 'nomor_pengguna_pelaku', 'nama_tindakan',
-            'jenis_data_sasaran', 'nomor_data_sasaran', 'data_sebelumnya',
-            'data_sesudahnya', 'alasan_tindakan', 'nomor_permintaan', 'waktu_aktivitas',
-        ],
-        'catatan_operasional' => [
-            'nomor_catatan_operasional', 'nomor_urutan_transaksi',
-            'nomor_pengguna_pencatat', 'jenis_catatan', 'isi_catatan',
-            'waktu_pencatatan',
-        ],
-        'catatan_rekonsiliasi_pembayaran' => [
-            'nomor_catatan_rekonsiliasi', 'nomor_urutan_transaksi',
-            'nomor_pembayaran', 'nomor_pengguna_kasir_penerima_uang',
-            'nomor_pengguna_admin_pemeriksa', 'jumlah_uang_diterima_rupiah',
-            'waktu_penerimaan_sebenarnya', 'referensi_catatan_insiden',
-            'alasan_pemeriksaan', 'hasil_pemeriksaan', 'dicatat_pada',
-        ],
         'layanan' => [
-            'nomor_layanan', 'nama_layanan', 'satuan_perhitungan',
-            'tarif_per_satuan_rupiah', 'lama_pengerjaan_hari', 'dibuat_pada',
-            'diperbarui_pada', 'deskripsi_layanan', 'status_layanan_aktif',
+            'nomor_layanan', 'nama_layanan', 'deskripsi_layanan', 'satuan_perhitungan',
+            'tarif_per_satuan_rupiah', 'lama_pengerjaan_hari', 'status_layanan_aktif',
+            'dibuat_pada', 'diperbarui_pada',
         ],
         'pelanggan' => [
-            'nomor_pelanggan', 'kode_pelanggan', 'nama_pelanggan',
-            'nomor_telepon', 'alamat_lengkap', 'nomor_pengguna_pembuat',
+            'nomor_pelanggan', 'kode_pelanggan', 'nama_pelanggan', 'nomor_telepon',
+            'alamat_lengkap', 'nomor_pengguna_pembuat', 'dibuat_pada', 'diperbarui_pada',
+        ],
+        'transaksi' => [
+            'nomor_urutan_transaksi', 'kode_transaksi', 'nomor_pelanggan',
+            'nomor_pengguna_pembuat', 'waktu_transaksi', 'tanggal_estimasi_selesai',
+            'estimasi_dikunci_pada', 'status_laundry', 'status_pembayaran',
+            'total_tagihan_rupiah', 'kunci_pencegah_pengiriman_transaksi_ganda',
+            'waktu_pengambilan', 'nama_pelanggan_saat_transaksi',
+            'nomor_telepon_pelanggan_saat_transaksi', 'alamat_pelanggan_saat_transaksi',
             'dibuat_pada', 'diperbarui_pada',
+        ],
+        'rincian_transaksi' => [
+            'nomor_rincian_transaksi', 'nomor_urutan_transaksi', 'nomor_layanan',
+            'nama_layanan_saat_transaksi', 'satuan_saat_transaksi', 'jumlah_layanan',
+            'tarif_satuan_saat_transaksi_rupiah', 'lama_pengerjaan_saat_transaksi_hari',
+            'subtotal_rupiah', 'dibuat_pada',
+        ],
+        'penghitung_nomor_transaksi' => [
+            'tanggal_operasional', 'nomor_terakhir_digunakan', 'diperbarui_pada',
+        ],
+        'riwayat_perubahan_status_laundry' => [
+            'nomor_riwayat_status_laundry', 'nomor_urutan_transaksi',
+            'status_sebelumnya', 'status_sesudahnya', 'nomor_pengguna_pengubah',
+            'alasan_perubahan', 'waktu_perubahan',
+        ],
+        'riwayat_perubahan_estimasi' => [
+            'nomor_riwayat_estimasi', 'nomor_urutan_transaksi',
+            'tanggal_estimasi_sebelumnya', 'tanggal_estimasi_baru', 'alasan_perubahan',
+            'nomor_pengguna_pengubah', 'waktu_perubahan',
         ],
         'pembayaran' => [
             'nomor_pembayaran', 'nomor_urutan_transaksi',
@@ -59,23 +74,7 @@ final class AzharilaundrySchemaContract
         'penerbitan_nota' => [
             'nomor_penerbitan_nota', 'nomor_urutan_transaksi', 'jenis_nota',
             'nomor_terbitan', 'penanda_nota_salinan', 'nomor_pengguna_peminta',
-            'waktu_permintaan_cetak', 'ukuran_kertas',
-            'data_nota_pada_saat_penerbitan',
-        ],
-        'pengguna' => [
-            'nomor_pengguna', 'nama_lengkap', 'nama_pengguna', 'alamat_surel',
-            'nilai_hash_kata_sandi', 'peran_pengguna', 'status_akun_aktif',
-            'alamat_surel_terverifikasi_pada', 'token_pengingat_sesi',
-            'dibuat_pada', 'diperbarui_pada',
-        ],
-        'penghitung_nomor_transaksi' => [
-            'tanggal_operasional', 'nomor_terakhir_digunakan', 'diperbarui_pada',
-        ],
-        'rincian_transaksi' => [
-            'nomor_rincian_transaksi', 'nomor_urutan_transaksi', 'nomor_layanan',
-            'nama_layanan_saat_transaksi', 'satuan_saat_transaksi', 'jumlah_layanan',
-            'tarif_satuan_saat_transaksi_rupiah',
-            'lama_pengerjaan_saat_transaksi_hari', 'subtotal_rupiah', 'dibuat_pada',
+            'waktu_permintaan_cetak', 'ukuran_kertas', 'data_nota_pada_saat_penerbitan',
         ],
         'riwayat_koreksi_pembayaran' => [
             'nomor_riwayat_koreksi_pembayaran', 'nomor_pembayaran',
@@ -84,39 +83,16 @@ final class AzharilaundrySchemaContract
             'alasan_koreksi', 'kode_pengecualian_koreksi',
             'nomor_pengguna_pengoreksi', 'waktu_koreksi',
         ],
-        'riwayat_penugasan_transaksi' => [
-            'nomor_riwayat_penugasan', 'nomor_urutan_transaksi',
-            'nomor_pengguna_kasir_yang_ditugaskan', 'sumber_penugasan',
-            'nomor_pengguna_admin_pemberi_penugasan', 'waktu_penugasan',
-            'nomor_pengguna_admin_pencabut_penugasan', 'waktu_pencabutan_penugasan',
-            'alasan_perubahan_penugasan', 'status_penugasan',
-            'nomor_transaksi_penugasan_aktif', 'dibuat_pada', 'diperbarui_pada',
+        'catatan_rekonsiliasi_pembayaran' => [
+            'nomor_catatan_rekonsiliasi', 'nomor_urutan_transaksi', 'nomor_pembayaran',
+            'nomor_pengguna_kasir_penerima_uang', 'nomor_pengguna_admin_pemeriksa',
+            'jumlah_uang_diterima_rupiah', 'waktu_penerimaan_sebenarnya',
+            'referensi_catatan_insiden', 'alasan_pemeriksaan', 'hasil_pemeriksaan', 'dicatat_pada',
         ],
-        'riwayat_perubahan_data_pelanggan' => [
-            'nomor_riwayat_perubahan_pelanggan', 'nomor_pelanggan',
-            'nama_data_yang_diubah', 'nilai_sebelumnya', 'nilai_sesudahnya',
-            'alasan_perubahan', 'nomor_pengguna_pengubah', 'waktu_perubahan',
-        ],
-        'riwayat_perubahan_estimasi' => [
-            'nomor_riwayat_estimasi', 'nomor_urutan_transaksi',
-            'tanggal_estimasi_sebelumnya', 'tanggal_estimasi_baru',
-            'alasan_perubahan', 'nomor_pengguna_pengubah', 'waktu_perubahan',
-        ],
-        'riwayat_perubahan_status_laundry' => [
-            'nomor_riwayat_status_laundry', 'nomor_urutan_transaksi',
-            'status_sebelumnya', 'status_sesudahnya', 'nomor_pengguna_pengubah',
-            'alasan_perubahan', 'waktu_perubahan',
-        ],
-        'transaksi' => [
-            'nomor_urutan_transaksi', 'kode_transaksi', 'nomor_pelanggan',
-            'nomor_pengguna_pembuat', 'nomor_pengguna_kasir_penanggung_jawab',
-            'nomor_pengguna_pencatat', 'waktu_transaksi',
-            'tanggal_estimasi_selesai', 'estimasi_dikunci_pada', 'status_laundry',
-            'status_pembayaran', 'total_tagihan_rupiah',
-            'kunci_pencegah_pengiriman_transaksi_ganda', 'waktu_pengambilan',
-            'nama_pelanggan_saat_transaksi',
-            'nomor_telepon_pelanggan_saat_transaksi',
-            'alamat_pelanggan_saat_transaksi', 'dibuat_pada', 'diperbarui_pada',
+        'catatan_aktivitas_pengguna' => [
+            'nomor_catatan_aktivitas', 'nomor_pengguna_pelaku', 'nama_tindakan',
+            'jenis_data_sasaran', 'nomor_data_sasaran', 'data_sebelumnya',
+            'data_sesudahnya', 'alasan_tindakan', 'waktu_aktivitas',
         ],
     ];
 
@@ -124,39 +100,37 @@ final class AzharilaundrySchemaContract
      * @var array<string, string>
      */
     private const PRIMARY_KEYS = [
+        'pengguna' => 'nomor_pengguna',
         'bantuan_penggantian_kata_sandi_kasir' => 'nomor_bantuan_penggantian_kata_sandi',
-        'catatan_aktivitas_pengguna' => 'nomor_catatan_aktivitas',
-        'catatan_operasional' => 'nomor_catatan_operasional',
-        'catatan_rekonsiliasi_pembayaran' => 'nomor_catatan_rekonsiliasi',
         'layanan' => 'nomor_layanan',
         'pelanggan' => 'nomor_pelanggan',
+        'transaksi' => 'nomor_urutan_transaksi',
+        'rincian_transaksi' => 'nomor_rincian_transaksi',
+        'penghitung_nomor_transaksi' => 'tanggal_operasional',
+        'riwayat_perubahan_status_laundry' => 'nomor_riwayat_status_laundry',
+        'riwayat_perubahan_estimasi' => 'nomor_riwayat_estimasi',
         'pembayaran' => 'nomor_pembayaran',
         'penerbitan_nota' => 'nomor_penerbitan_nota',
-        'pengguna' => 'nomor_pengguna',
-        'penghitung_nomor_transaksi' => 'tanggal_operasional',
-        'rincian_transaksi' => 'nomor_rincian_transaksi',
         'riwayat_koreksi_pembayaran' => 'nomor_riwayat_koreksi_pembayaran',
-        'riwayat_penugasan_transaksi' => 'nomor_riwayat_penugasan',
-        'riwayat_perubahan_data_pelanggan' => 'nomor_riwayat_perubahan_pelanggan',
-        'riwayat_perubahan_estimasi' => 'nomor_riwayat_estimasi',
-        'riwayat_perubahan_status_laundry' => 'nomor_riwayat_status_laundry',
-        'transaksi' => 'nomor_urutan_transaksi',
+        'catatan_rekonsiliasi_pembayaran' => 'nomor_catatan_rekonsiliasi',
+        'catatan_aktivitas_pengguna' => 'nomor_catatan_aktivitas',
     ];
 
     /**
      * @var array<string, list<list<string>>>
      */
     private const UNIQUE_INDEXES = [
+        'pengguna' => [['nama_pengguna'], ['alamat_surel']],
         'layanan' => [['nama_layanan']],
         'pelanggan' => [['kode_pelanggan']],
+        'transaksi' => [['kode_transaksi'], ['kunci_pencegah_pengiriman_transaksi_ganda']],
         'pembayaran' => [
             ['kunci_pencegah_pencatatan_pembayaran_ganda'],
             ['nomor_transaksi_pembayaran_efektif'],
+            ['nomor_pembayaran', 'nomor_urutan_transaksi'],
         ],
         'penerbitan_nota' => [['nomor_urutan_transaksi', 'jenis_nota', 'nomor_terbitan']],
-        'pengguna' => [['nama_pengguna'], ['alamat_surel']],
-        'riwayat_penugasan_transaksi' => [['nomor_transaksi_penugasan_aktif']],
-        'transaksi' => [['kode_transaksi'], ['kunci_pencegah_pengiriman_transaksi_ganda']],
+        'catatan_rekonsiliasi_pembayaran' => [['referensi_catatan_insiden']],
     ];
 
     /**
@@ -164,38 +138,28 @@ final class AzharilaundrySchemaContract
      */
     private const FOREIGN_KEYS = [
         ['bantuan_penggantian_kata_sandi_kasir', 'nomor_pengguna_kasir', 'pengguna', 'nomor_pengguna'],
-        ['bantuan_penggantian_kata_sandi_kasir', 'nomor_pengguna_admin_penerbit', 'pengguna', 'nomor_pengguna'],
-        ['catatan_aktivitas_pengguna', 'nomor_pengguna_pelaku', 'pengguna', 'nomor_pengguna'],
-        ['catatan_operasional', 'nomor_pengguna_pencatat', 'pengguna', 'nomor_pengguna'],
-        ['catatan_operasional', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
-        ['catatan_rekonsiliasi_pembayaran', 'nomor_pengguna_admin_pemeriksa', 'pengguna', 'nomor_pengguna'],
-        ['catatan_rekonsiliasi_pembayaran', 'nomor_pengguna_kasir_penerima_uang', 'pengguna', 'nomor_pengguna'],
-        ['catatan_rekonsiliasi_pembayaran', 'nomor_pembayaran', 'pembayaran', 'nomor_pembayaran'],
-        ['catatan_rekonsiliasi_pembayaran', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
+        ['bantuan_penggantian_kata_sandi_kasir', 'nomor_pengguna_penerbit', 'pengguna', 'nomor_pengguna'],
         ['pelanggan', 'nomor_pengguna_pembuat', 'pengguna', 'nomor_pengguna'],
-        ['pembayaran', 'nomor_pengguna_pencatat_pembayaran', 'pengguna', 'nomor_pengguna'],
-        ['pembayaran', 'nomor_pengguna_penerima_uang', 'pengguna', 'nomor_pengguna'],
-        ['pembayaran', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
-        ['penerbitan_nota', 'nomor_pengguna_peminta', 'pengguna', 'nomor_pengguna'],
-        ['penerbitan_nota', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
-        ['rincian_transaksi', 'nomor_layanan', 'layanan', 'nomor_layanan'],
-        ['rincian_transaksi', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
-        ['riwayat_koreksi_pembayaran', 'nomor_pembayaran', 'pembayaran', 'nomor_pembayaran'],
-        ['riwayat_koreksi_pembayaran', 'nomor_pengguna_pengoreksi', 'pengguna', 'nomor_pengguna'],
-        ['riwayat_penugasan_transaksi', 'nomor_pengguna_admin_pemberi_penugasan', 'pengguna', 'nomor_pengguna'],
-        ['riwayat_penugasan_transaksi', 'nomor_pengguna_admin_pencabut_penugasan', 'pengguna', 'nomor_pengguna'],
-        ['riwayat_penugasan_transaksi', 'nomor_pengguna_kasir_yang_ditugaskan', 'pengguna', 'nomor_pengguna'],
-        ['riwayat_penugasan_transaksi', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
-        ['riwayat_perubahan_data_pelanggan', 'nomor_pelanggan', 'pelanggan', 'nomor_pelanggan'],
-        ['riwayat_perubahan_data_pelanggan', 'nomor_pengguna_pengubah', 'pengguna', 'nomor_pengguna'],
-        ['riwayat_perubahan_estimasi', 'nomor_pengguna_pengubah', 'pengguna', 'nomor_pengguna'],
-        ['riwayat_perubahan_estimasi', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
-        ['riwayat_perubahan_status_laundry', 'nomor_pengguna_pengubah', 'pengguna', 'nomor_pengguna'],
-        ['riwayat_perubahan_status_laundry', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
         ['transaksi', 'nomor_pelanggan', 'pelanggan', 'nomor_pelanggan'],
         ['transaksi', 'nomor_pengguna_pembuat', 'pengguna', 'nomor_pengguna'],
-        ['transaksi', 'nomor_pengguna_kasir_penanggung_jawab', 'pengguna', 'nomor_pengguna'],
-        ['transaksi', 'nomor_pengguna_pencatat', 'pengguna', 'nomor_pengguna'],
+        ['rincian_transaksi', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
+        ['rincian_transaksi', 'nomor_layanan', 'layanan', 'nomor_layanan'],
+        ['riwayat_perubahan_status_laundry', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
+        ['riwayat_perubahan_status_laundry', 'nomor_pengguna_pengubah', 'pengguna', 'nomor_pengguna'],
+        ['riwayat_perubahan_estimasi', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
+        ['riwayat_perubahan_estimasi', 'nomor_pengguna_pengubah', 'pengguna', 'nomor_pengguna'],
+        ['pembayaran', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
+        ['pembayaran', 'nomor_pengguna_penerima_uang', 'pengguna', 'nomor_pengguna'],
+        ['pembayaran', 'nomor_pengguna_pencatat_pembayaran', 'pengguna', 'nomor_pengguna'],
+        ['penerbitan_nota', 'nomor_urutan_transaksi', 'transaksi', 'nomor_urutan_transaksi'],
+        ['penerbitan_nota', 'nomor_pengguna_peminta', 'pengguna', 'nomor_pengguna'],
+        ['riwayat_koreksi_pembayaran', 'nomor_pembayaran', 'pembayaran', 'nomor_pembayaran'],
+        ['riwayat_koreksi_pembayaran', 'nomor_pengguna_pengoreksi', 'pengguna', 'nomor_pengguna'],
+        ['catatan_rekonsiliasi_pembayaran', 'nomor_pembayaran', 'pembayaran', 'nomor_pembayaran'],
+        ['catatan_rekonsiliasi_pembayaran', 'nomor_urutan_transaksi', 'pembayaran', 'nomor_urutan_transaksi'],
+        ['catatan_rekonsiliasi_pembayaran', 'nomor_pengguna_kasir_penerima_uang', 'pengguna', 'nomor_pengguna'],
+        ['catatan_rekonsiliasi_pembayaran', 'nomor_pengguna_admin_pemeriksa', 'pengguna', 'nomor_pengguna'],
+        ['catatan_aktivitas_pengguna', 'nomor_pengguna_pelaku', 'pengguna', 'nomor_pengguna'],
     ];
 
     public static function assertExistingSchema(Connection $connection): void

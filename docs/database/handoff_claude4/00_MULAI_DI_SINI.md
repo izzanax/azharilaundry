@@ -14,11 +14,9 @@
 ## Baca dokumen dengan urutan berikut
 
 1. 01_KONSOLIDASI_AUDIT_COPILOT_QC1_QC2_ANTIGRAVITY.md
-2. 02_KONTRAK_BISNIS_DAN_ARsitektur_TARGET.md
+2. 02_KONTRAK_BISNIS_DAN_ARSITEKTUR_TARGET.md
 3. 03_PETA_MIGRASI_DAN_GERBANG_PENGUJIAN.md
 4. 04_PROMPT_CLAUDE_KEEMPAT.md
-
-Jika nama dokumen kedua tampil dengan huruf besar/kecil berbeda pada sistem, gunakan nama file yang tercantum pada daftar isi folder ini.
 
 ## Dokumen repository lain yang wajib dibaca
 

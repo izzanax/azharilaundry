@@ -275,9 +275,9 @@ final class AzharilaundrySchemaContract
                 throw new RuntimeException('Database berisi riwayat migration tetapi belum memiliki schema domain; baseline fresh ditolak.');
             }
 
-            self::createMarker($connection);
-
-            return false;
+            throw new RuntimeException(
+                'Database belum memiliki schema domain Azharilaundry. Impor SQL database final terlebih dahulu; migration tidak akan membuat struktur lama secara otomatis.'
+            );
         }
 
         if (! $markerExists) {

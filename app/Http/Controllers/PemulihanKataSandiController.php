@@ -43,7 +43,7 @@ class PemulihanKataSandiController extends Controller
             $bantuan = DB::table('bantuan_penggantian_kata_sandi_kasir')
                 ->where('nomor_pengguna_kasir', $pengguna->getKey())
                 ->whereNull('digunakan_pada')->whereNull('dibatalkan_pada')
-                ->where('berlaku_sampai', '>', now())
+                ->where('berlaku_sampai', '>', now('UTC'))
                 ->orderByDesc('nomor_bantuan_penggantian_kata_sandi')
                 ->lockForUpdate()->first();
 
@@ -59,10 +59,10 @@ class PemulihanKataSandiController extends Controller
                 $jumlahPercobaanGagal = (int) $bantuan->jumlah_percobaan_gagal + 1;
                 $pembaruan = [
                     'jumlah_percobaan_gagal' => $jumlahPercobaanGagal,
-                    'diperbarui_pada' => now(),
+                    'diperbarui_pada' => now('UTC'),
                 ];
                 if ($jumlahPercobaanGagal >= self::BATAS_PERCOBAAN_KODE) {
-                    $pembaruan['dibatalkan_pada'] = now();
+                    $pembaruan['dibatalkan_pada'] = now('UTC');
                 }
 
                 DB::table('bantuan_penggantian_kata_sandi_kasir')
@@ -76,9 +76,9 @@ class PemulihanKataSandiController extends Controller
             $diklaim = DB::table('bantuan_penggantian_kata_sandi_kasir')
                 ->where('nomor_bantuan_penggantian_kata_sandi', $bantuan->nomor_bantuan_penggantian_kata_sandi)
                 ->whereNull('digunakan_pada')->whereNull('dibatalkan_pada')
-                ->where('berlaku_sampai', '>', now())
+                ->where('berlaku_sampai', '>', now('UTC'))
                 ->where('jumlah_percobaan_gagal', '<', self::BATAS_PERCOBAAN_KODE)
-                ->update(['digunakan_pada' => now()]);
+                ->update(['digunakan_pada' => now('UTC')]);
             if ($diklaim !== 1) {
                 return false;
             }

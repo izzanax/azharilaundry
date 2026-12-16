@@ -15,19 +15,16 @@ use Illuminate\View\View;
 class AdminPenggunaController extends Controller
 {
     private const REFERENSI_PENGGUNA = [
-        'bantuan_penggantian_kata_sandi_kasir' => ['nomor_pengguna_kasir', 'nomor_pengguna_admin_penerbit'],
+        'bantuan_penggantian_kata_sandi_kasir' => ['nomor_pengguna_kasir', 'nomor_pengguna_penerbit'],
         'catatan_aktivitas_pengguna' => ['nomor_pengguna_pelaku'],
-        'catatan_operasional' => ['nomor_pengguna_pencatat'],
         'catatan_rekonsiliasi_pembayaran' => ['nomor_pengguna_admin_pemeriksa', 'nomor_pengguna_kasir_penerima_uang'],
         'pelanggan' => ['nomor_pengguna_pembuat'],
         'pembayaran' => ['nomor_pengguna_pencatat_pembayaran', 'nomor_pengguna_penerima_uang'],
         'penerbitan_nota' => ['nomor_pengguna_peminta'],
         'riwayat_koreksi_pembayaran' => ['nomor_pengguna_pengoreksi'],
-        'riwayat_penugasan_transaksi' => ['nomor_pengguna_admin_pemberi_penugasan', 'nomor_pengguna_admin_pencabut_penugasan', 'nomor_pengguna_kasir_yang_ditugaskan'],
-        'riwayat_perubahan_data_pelanggan' => ['nomor_pengguna_pengubah'],
         'riwayat_perubahan_estimasi' => ['nomor_pengguna_pengubah'],
         'riwayat_perubahan_status_laundry' => ['nomor_pengguna_pengubah'],
-        'transaksi' => ['nomor_pengguna_kasir_penanggung_jawab', 'nomor_pengguna_pembuat', 'nomor_pengguna_pencatat'],
+        'transaksi' => ['nomor_pengguna_pembuat'],
     ];
 
     public function indeks(): View
@@ -160,7 +157,7 @@ class AdminPenggunaController extends Controller
         ]);
 
         $kode = bin2hex(random_bytes(32));
-        $waktuAktivitas = now();
+        $waktuAktivitas = now('UTC');
         DB::transaction(function () use ($pengguna, $request, $data, $kode, $waktuAktivitas): void {
             $kasir = Pengguna::query()->whereKey($pengguna->getKey())->lockForUpdate()->firstOrFail();
             $this->pastikanKasir($kasir);
@@ -169,12 +166,12 @@ class AdminPenggunaController extends Controller
             DB::table('bantuan_penggantian_kata_sandi_kasir')
                 ->where('nomor_pengguna_kasir', $kasir->getKey())
                 ->whereNull('digunakan_pada')->whereNull('dibatalkan_pada')
-                ->update(['dibatalkan_pada' => now()]);
+                ->update(['dibatalkan_pada' => now('UTC')]);
             DB::table('bantuan_penggantian_kata_sandi_kasir')->insert([
                 'nomor_pengguna_kasir' => $kasir->getKey(),
-                'nomor_pengguna_admin_penerbit' => $request->user()->getKey(),
+                'nomor_pengguna_penerbit' => $request->user()->getKey(),
                 'nilai_hash_kode_penggantian' => Hash::make($kode),
-                'berlaku_sampai' => now()->addMinutes(15),
+                'berlaku_sampai' => now('UTC')->addMinutes(15),
                 'jumlah_percobaan_gagal' => 0,
                 'dibuat_pada' => $waktuAktivitas,
             ]);
@@ -186,7 +183,6 @@ class AdminPenggunaController extends Controller
                 'data_sebelumnya' => null,
                 'data_sesudahnya' => null,
                 'alasan_tindakan' => $data['alasan'],
-                'nomor_permintaan' => null,
                 'waktu_aktivitas' => $waktuAktivitas,
             ]);
         });

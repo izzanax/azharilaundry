@@ -37,6 +37,14 @@ class PembayaranController extends Controller
                 $terkunci = Transaksi::query()->whereKey($transaksi->getKey())->lockForUpdate()->firstOrFail();
                 $ulang = Pembayaran::query()->where('kunci_pencegah_pencatatan_pembayaran_ganda', $kunci)->first();
                 if ($ulang) {
+                    if ((int) $ulang->nomor_urutan_transaksi !== (int) $terkunci->getKey()
+                        || $ulang->status_catatan_pembayaran !== 'sah'
+                        || $terkunci->status_pembayaran !== 'lunas') {
+                        throw ValidationException::withMessages([
+                            'pembayaran' => 'Kunci idempotensi sudah digunakan untuk catatan pembayaran yang tidak sesuai atau tidak lagi efektif.',
+                        ]);
+                    }
+
                     return $ulang;
                 }
                 if ($terkunci->status_pembayaran !== 'belum_dibayar') {
@@ -101,6 +109,16 @@ class PembayaranController extends Controller
             'alasan_pemeriksaan' => ['required', 'string'],
             'hasil_pemeriksaan' => ['required', 'string'],
         ]);
+        $kasirPenerimaAktif = Pengguna::query()
+            ->whereKey($data['nomor_pengguna_kasir_penerima_uang'])
+            ->where('peran_pengguna', Pengguna::PERAN_KASIR)
+            ->where('status_akun_aktif', true)
+            ->exists();
+        if (! $kasirPenerimaAktif) {
+            throw ValidationException::withMessages([
+                'nomor_pengguna_kasir_penerima_uang' => 'Pilih akun Kasir aktif sebagai penerima uang.',
+            ]);
+        }
         $pembayaran = DB::transaction(function () use ($request, $transaksi, $data): ?Pembayaran {
             $terkunci = Transaksi::query()->whereKey($transaksi->getKey())->lockForUpdate()->firstOrFail();
             $sudahAda = Pembayaran::query()->where('kunci_pencegah_pencatatan_pembayaran_ganda', $data['kunci_pencegah_pencatatan_pembayaran_ganda'])->first();
@@ -204,11 +222,11 @@ class PembayaranController extends Controller
 
     private function pastikanKasirBerhak(Transaksi $transaksi, Pengguna $pengguna): void
     {
-        abort_unless($pengguna->peran_pengguna === Pengguna::PERAN_KASIR, 403);
-        $pembuat = (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey();
-        $ditugaskan = DB::table('riwayat_penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
-            ->where('nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey())->where('status_penugasan', 'aktif')->exists();
-        abort_unless($pembuat || $ditugaskan, 403);
+        abort_unless(
+            $pengguna->peran_pengguna === Pengguna::PERAN_KASIR
+                && (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey(),
+            403
+        );
     }
 
     private function duplikatKunci(QueryException $exception): bool

@@ -17,8 +17,11 @@ class NotaController extends Controller
     public function pratinjau(Request $request, string $kode): View
     {
         $transaksi = $this->temukanTransaksi($kode);
-        $this->pastikanDapatMenerbitkan($transaksi, $request->user());
+        $this->pastikanDapatMelihatSnapshot($transaksi, $request->user());
         $jenis = $this->jenisSesuaiPembayaran($transaksi->status_pembayaran);
+        if ($jenis === 'belum_dibayar') {
+            $this->pastikanNotaBelumDibayarSudahPernahDiterbitkan($transaksi);
+        }
         $terbitanPertama = $this->queryTerbitan($transaksi, $jenis)->where('nomor_terbitan', 1)->first();
         $terbitanTerakhir = $this->queryTerbitan($transaksi, $jenis)->orderByDesc('nomor_terbitan')->first();
         if ($terbitanTerakhir && ! $terbitanPertama) {
@@ -33,7 +36,7 @@ class NotaController extends Controller
             'pratinjau' => true,
             'otomatisCetak' => false,
             'penerbitan' => null,
-            'bolehMenerbitkan' => true,
+            'bolehMenerbitkan' => $this->bolehMenerbitkanTransaksi($transaksi, $request->user()),
             'kodeTransaksi' => $transaksi->kode_transaksi,
         ]);
     }
@@ -48,6 +51,9 @@ class NotaController extends Controller
             $transaksi = Transaksi::query()->whereKey($transaksiAwal->getKey())->lockForUpdate()->firstOrFail();
             $this->pastikanDapatMenerbitkan($transaksi, $request->user());
             $jenis = $this->jenisSesuaiPembayaran($transaksi->status_pembayaran);
+            if ($jenis === 'belum_dibayar') {
+                $this->pastikanNotaBelumDibayarSudahPernahDiterbitkan($transaksi);
+            }
             if ($jenis !== $data['jenis_nota']) {
                 throw ValidationException::withMessages(['jenis_nota' => 'Status pembayaran berubah sejak pratinjau. Periksa pratinjau terbaru sebelum menerbitkan nota.']);
             }
@@ -217,10 +223,21 @@ class NotaController extends Controller
 
     private function pastikanDapatMelihatSnapshot(Transaksi $transaksi, Pengguna $pengguna): void
     {
-        if ($pengguna->peran_pengguna === Pengguna::PERAN_OWNER || $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN) {
+        if (in_array($pengguna->peran_pengguna, [Pengguna::PERAN_OWNER, Pengguna::PERAN_ADMIN], true)
+            || $this->bolehMenerbitkanTransaksi($transaksi, $pengguna)) {
             return;
         }
-        $this->pastikanDapatMenerbitkan($transaksi, $pengguna);
+
+        abort_unless($pengguna->peran_pengguna === Pengguna::PERAN_KASIR, 403);
+        $awal = Carbon::now('Asia/Jakarta')->startOfDay()->subDays(4)->setTimezone('UTC');
+        $waktu = $transaksi->waktu_transaksi;
+
+        abort_unless(
+            $transaksi->status_laundry !== 'sudah_diambil'
+                && $waktu !== null
+                && $waktu->betweenIncluded($awal, Carbon::now('UTC')),
+            403
+        );
     }
 
     private function bolehMenerbitkanJenisSaatIni(Transaksi $transaksi, Pengguna $pengguna, string $jenis): bool
@@ -231,17 +248,23 @@ class NotaController extends Controller
 
     private function bolehMenerbitkanTransaksi(Transaksi $transaksi, Pengguna $pengguna): bool
     {
-        if ($pengguna->peran_pengguna === Pengguna::PERAN_ADMIN) {
-            return true;
-        }
-        if ($pengguna->peran_pengguna !== Pengguna::PERAN_KASIR) {
-            return false;
-        }
-        $pembuatAktif = (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey()
-            && $transaksi->status_laundry !== 'sudah_diambil';
-        $ditugaskan = DB::table('riwayat_penugasan_transaksi')->where('nomor_urutan_transaksi', $transaksi->getKey())
-            ->where('nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey())->where('status_penugasan', 'aktif')->exists();
+        return $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN
+            || (
+                $pengguna->peran_pengguna === Pengguna::PERAN_KASIR
+                && (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey()
+            );
+    }
 
-        return $pembuatAktif || $ditugaskan;
+    private function pastikanNotaBelumDibayarSudahPernahDiterbitkan(Transaksi $transaksi): void
+    {
+        $notaAsliHistoris = $this->queryTerbitan($transaksi, 'belum_dibayar')
+            ->where('nomor_terbitan', 1)
+            ->exists();
+
+        abort_unless(
+            $notaAsliHistoris,
+            409,
+            'Nota baru hanya dapat diterbitkan setelah pembayaran Lunas. Nota Belum Dibayar hanya dapat dicetak ulang jika riwayat aslinya sudah tersimpan.'
+        );
     }
 }

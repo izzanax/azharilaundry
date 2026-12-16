@@ -46,10 +46,6 @@ Route::middleware(['auth', 'auth.session', 'akun.aktif'])->group(function (): vo
     Route::get('/transaksi/nomor/{kode}/nota/riwayat/{penerbitan}', [NotaController::class, 'lihatSnapshot'])->middleware('peran:kasir,admin,owner')->name('nota.snapshot');
     Route::patch('/transaksi/{transaksi}/status', [OperasionalTransaksiController::class, 'ubahStatus'])->middleware('peran:kasir,admin')->name('transaksi.status');
     Route::patch('/transaksi/{transaksi}/estimasi', [OperasionalTransaksiController::class, 'ubahEstimasi'])->middleware('peran:kasir,admin')->name('transaksi.estimasi');
-    Route::middleware('peran:admin')->prefix('/admin/transaksi')->name('admin.transaksi.')->group(function (): void {
-        Route::put('/{transaksi}/penugasan', [OperasionalTransaksiController::class, 'tetapkanKasir'])->name('penugasan.tetapkan');
-        Route::delete('/{transaksi}/penugasan', [OperasionalTransaksiController::class, 'cabutKasir'])->name('penugasan.cabut');
-    });
     Route::middleware('peran:kasir')->group(function (): void {
         Route::get('/transaksi/buat', [TransaksiController::class, 'buat'])->name('transaksi.buat');
         Route::post('/transaksi', [TransaksiController::class, 'simpan'])->name('transaksi.simpan');

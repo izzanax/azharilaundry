@@ -20,13 +20,13 @@
     </div>
 
     @if($kasir)
-        <div class="notice"><span class="alert-mark" aria-hidden="true">i</span><div><strong>Cakupan data Kasir</strong><br>Hanya transaksi yang Anda buat dan belum diambil, atau yang sedang ditugaskan aktif kepada Anda.</div></div>
+        <div class="notice"><span class="alert-mark" aria-hidden="true">i</span><div><strong>Cakupan data Kasir</strong><br>Hanya transaksi yang Anda buat dan belum diambil. Pencarian transaksi Kasir lain harus memakai nomor lengkap, berlaku lima hari kalender Asia/Jakarta, dan hanya memberikan akses lihat.</div></div>
         <section aria-labelledby="ringkasan-kasir">
             <div class="panel-heading"><div><h2 id="ringkasan-kasir">Pekerjaan dalam kewenangan Anda</h2><p>Jumlah dihitung dari transaksi unik.</p></div></div>
             <div class="stats-grid">
                 <article class="stat-card"><div class="stat-top">Diproses</div><div class="stat-value">{{ (int) $ringkasan->jumlah_diproses }}</div><div class="stat-foot">Transaksi</div><div class="stat-accent"></div></article>
                 <article class="stat-card"><div class="stat-top">Siap Diambil</div><div class="stat-value">{{ (int) $ringkasan->jumlah_siap_diambil }}</div><div class="stat-foot">Transaksi</div><div class="stat-accent"></div></article>
-                <article class="stat-card"><div class="stat-top">Sudah ditangani</div><div class="stat-value">{{ (int) $ringkasanKasir->jumlah_selesai_lunas }}</div><div class="stat-foot">Pernah dibuat atau ditugaskan kepada Anda</div><div class="stat-accent"></div></article>
+                <article class="stat-card"><div class="stat-top">Sudah ditangani</div><div class="stat-value">{{ (int) $ringkasanKasir->jumlah_selesai_lunas }}</div><div class="stat-foot">Pernah dibuat oleh Anda</div><div class="stat-accent"></div></article>
                 <article class="stat-card"><div class="stat-top">Belum Dibayar</div><div class="stat-value">{{ (int) $ringkasan->jumlah_belum_dibayar }}</div><div class="stat-foot">Transaksi</div><div class="stat-accent"></div></article>
                 <article class="stat-card"><div class="stat-top">Lunas</div><div class="stat-value">{{ (int) $ringkasan->jumlah_lunas }}</div><div class="stat-foot">Transaksi</div><div class="stat-accent"></div></article>
                 <article class="stat-card"><div class="stat-top">Total tagihan</div><div class="stat-value">Rp{{ number_format((int) $ringkasan->total_tagihan_rupiah, 0, ',', '.') }}</div><div class="stat-foot">Nilai transaksi dalam cakupan Anda</div><div class="stat-accent"></div></article>
@@ -61,8 +61,7 @@
                 <article class="stat-card"><div class="stat-top">Lunas</div><div class="stat-value">{{ (int) $ringkasan->jumlah_lunas }}</div><div class="stat-foot">Transaksi</div><div class="stat-accent"></div></article>
                 <article class="stat-card"><div class="stat-top">Total tagihan</div><div class="stat-value">Rp{{ number_format((int) $ringkasan->total_tagihan_rupiah, 0, ',', '.') }}</div><div class="stat-foot">Nilai seluruh tagihan</div><div class="stat-accent"></div></article>
                 <article class="stat-card"><div class="stat-top">Pembayaran sah efektif</div><div class="stat-value">Rp{{ number_format($nominalPembayaran, 0, ',', '.') }}</div><div class="stat-foot">Tidak termasuk kembalian</div><div class="stat-accent"></div></article>
-                <article class="stat-card"><div class="stat-top">Penugasan aktif</div><div class="stat-value">{{ (int) $penugasanAktif }}</div><div class="stat-foot">Transaksi unik</div><div class="stat-accent"></div></article>
-            </div>
+                </div>
         </section>
     @endif
 
@@ -81,7 +80,7 @@
         </div>
         <div class="table-wrap">
             <table class="data-table">
-                <thead><tr><th>Transaksi</th><th>Pelanggan</th><th>Status laundry</th><th>Pembayaran</th><th>Estimasi selesai</th><th>Kasir</th></tr></thead>
+                <thead><tr><th>Transaksi</th><th>Pelanggan</th><th>Status laundry</th><th>Pembayaran</th><th>Estimasi selesai</th><th>Kasir pembuat</th></tr></thead>
                 <tbody>
                 @forelse($daftar as $item)
                     <tr>
@@ -90,7 +89,7 @@
                         <td><span class="status-badge">{{ ['diproses' => 'Diproses', 'siap_diambil' => 'Siap Diambil', 'sudah_diambil' => 'Sudah Diambil'][$item->status_laundry] ?? $item->status_laundry }}</span></td>
                         <td><span @class(['status-badge', 'status-paid' => $item->status_pembayaran === 'lunas', 'status-unpaid' => $item->status_pembayaran === 'belum_dibayar'])>{{ $item->status_pembayaran === 'lunas' ? 'Lunas' : 'Belum Dibayar' }}</span></td>
                         <td>{{ \Illuminate\Support\Carbon::parse($item->tanggal_estimasi_selesai)->format('d-m-Y') }}</td>
-                        <td>{{ $item->nama_penanggung_jawab ?: $item->nama_pembuat }}</td>
+                        <td>{{ $item->nama_pembuat }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="6"><div class="empty-state">{{ $kasir ? 'Tidak ada transaksi aktif dalam cakupan Anda. Transaksi yang sudah diambil tetap tersimpan dan tidak ditampilkan di daftar pekerjaan ini.' : 'Belum ada pekerjaan pada cakupan ini.' }}</div></td></tr>

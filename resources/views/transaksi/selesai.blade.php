@@ -27,7 +27,6 @@
                 <div><dt class="text-sm text-slate-500">Status pembayaran</dt><dd class="mt-1 font-semibold">{{ str_replace('_', ' ', ucfirst($transaksi->status_pembayaran)) }}</dd></div>
                 <div><dt class="text-sm text-slate-500">Estimasi selesai</dt><dd class="mt-1">{{ $transaksi->tanggal_estimasi_selesai->format('d-m-Y') }}</dd></div>
                 <div><dt class="text-sm text-slate-500">Kasir pembuat</dt><dd class="mt-1">{{ $pembuat?->nama_lengkap ?? '—' }}</dd></div>
-                <div><dt class="text-sm text-slate-500">Kasir ditugaskan</dt><dd class="mt-1">{{ $kasirAktifNama ?? 'Belum ada penugasan aktif' }}</dd></div>
                 <div><dt class="text-sm text-slate-500">Total tagihan</dt><dd class="mt-1 font-semibold">Rp{{ number_format($transaksi->total_tagihan_rupiah, 0, ',', '.') }}</dd></div>
             </dl>
             @if($transaksi->status_laundry === 'sudah_diambil' && $transaksi->status_pembayaran === 'belum_dibayar')
@@ -81,7 +80,7 @@
             </section>
         @endif
 
-        @if(auth()->user()->peran_pengguna === \App\Models\Pengguna::PERAN_KASIR && $transaksi->nomor_pengguna_pembuat !== auth()->id() && ! $kasirAktif)
+        @if($aksesLihatSaja)
             <p class="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">Anda hanya memiliki akses lihat untuk hasil pencarian nomor transaksi ini.</p>
         @endif
     </div>

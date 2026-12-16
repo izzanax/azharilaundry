@@ -39,7 +39,7 @@ class LaporanController extends Controller
             $stream = fopen('php://output', 'wb');
             fwrite($stream, "\xEF\xBB\xBF");
             fputcsv($stream, [
-                'Nomor Transaksi', 'Tanggal Transaksi', 'Nama Pelanggan', 'Kasir Pembuat', 'Kasir Penanggung Jawab',
+                'Nomor Transaksi', 'Tanggal Transaksi', 'Nama Pelanggan', 'Kasir Pembuat',
                 'Jumlah Rincian Layanan', 'Subtotal Layanan Sesuai Filter (Rp)', 'Total Tagihan Transaksi (Rp)',
                 'Status Laundry', 'Status Pembayaran', 'Tanggal Estimasi Selesai',
             ], ',', '"', '', "\r\n");
@@ -50,7 +50,6 @@ class LaporanController extends Controller
                     $this->tanggalJakarta($baris->waktu_transaksi),
                     $this->amankanTeksCsv($baris->nama_pelanggan_saat_transaksi),
                     $this->amankanTeksCsv($baris->nama_pembuat),
-                    $this->amankanTeksCsv((string) ($baris->nama_penanggung_jawab ?? '')),
                     (int) $baris->jumlah_rincian_layanan,
                     (int) $baris->subtotal_layanan_terpilih,
                     (int) $baris->total_tagihan_rupiah,
@@ -125,12 +124,11 @@ class LaporanController extends Controller
 
         $query = DB::table('transaksi as t')
             ->join('pengguna as pembuat', 'pembuat.nomor_pengguna', '=', 't.nomor_pengguna_pembuat')
-            ->leftJoin('pengguna as penanggung_jawab', 'penanggung_jawab.nomor_pengguna', '=', 't.nomor_pengguna_kasir_penanggung_jawab')
             ->leftJoinSub($rincian, 'r', 'r.nomor_urutan_transaksi', '=', 't.nomor_urutan_transaksi')
             ->select([
                 't.nomor_urutan_transaksi', 't.kode_transaksi', 't.waktu_transaksi', 't.nama_pelanggan_saat_transaksi',
                 't.total_tagihan_rupiah', 't.status_laundry', 't.status_pembayaran', 't.tanggal_estimasi_selesai',
-                'pembuat.nama_lengkap as nama_pembuat', 'penanggung_jawab.nama_lengkap as nama_penanggung_jawab',
+                'pembuat.nama_lengkap as nama_pembuat',
             ])->selectRaw('COALESCE(r.jumlah_rincian_layanan, 0) as jumlah_rincian_layanan')
             ->selectRaw('COALESCE(r.subtotal_layanan_terpilih, 0) as subtotal_layanan_terpilih');
 

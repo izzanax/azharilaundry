@@ -32,7 +32,7 @@
         <div class="panel-heading"><div><h2>Rincian transaksi</h2><p>Subtotal rincian sesuai filter ditampilkan terpisah dari total tagihan.</p></div><a class="text-link" href="{{ route('laporan.csv', request()->query()) }}">Ekspor filter ini</a></div>
         <div class="table-wrap">
             <table class="data-table">
-                <thead><tr><th>Nomor transaksi</th><th>Tanggal transaksi</th><th>Nama pelanggan</th><th>Kasir pembuat</th><th>Kasir penanggung jawab</th><th>Jumlah rincian</th><th>Subtotal layanan terpilih</th><th>Total tagihan transaksi</th><th>Status laundry</th><th>Status pembayaran</th><th>Estimasi selesai</th></tr></thead>
+                <thead><tr><th>Nomor transaksi</th><th>Tanggal transaksi</th><th>Nama pelanggan</th><th>Kasir pembuat</th><th>Jumlah rincian</th><th>Subtotal layanan terpilih</th><th>Total tagihan transaksi</th><th>Status laundry</th><th>Status pembayaran</th><th>Estimasi selesai</th></tr></thead>
                 <tbody>
                 @forelse($baris as $item)
                     <tr>
@@ -40,7 +40,6 @@
                         <td>{{ \Illuminate\Support\Carbon::parse($item->waktu_transaksi, 'UTC')->setTimezone('Asia/Jakarta')->format('Y-m-d H:i') }}</td>
                         <td>{{ $item->nama_pelanggan_saat_transaksi }}</td>
                         <td>{{ $item->nama_pembuat }}</td>
-                        <td>{{ $item->nama_penanggung_jawab ?: '—' }}</td>
                         <td>{{ (int) $item->jumlah_rincian_layanan }}</td>
                         <td>Rp{{ number_format((int) $item->subtotal_layanan_terpilih, 0, ',', '.') }}</td>
                         <td>Rp{{ number_format((int) $item->total_tagihan_rupiah, 0, ',', '.') }}</td>
@@ -49,7 +48,7 @@
                         <td>{{ \Illuminate\Support\Carbon::parse($item->tanggal_estimasi_selesai)->format('Y-m-d') }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="11"><div class="empty-state">Tidak ada transaksi yang sesuai filter.</div></td></tr>
+                    <tr><td colspan="10"><div class="empty-state">Tidak ada transaksi yang sesuai filter.</div></td></tr>
                 @endforelse
                 </tbody>
             </table>

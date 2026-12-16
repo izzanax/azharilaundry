@@ -174,6 +174,7 @@ class AdminPenggunaController extends Controller
                 'berlaku_sampai' => now('UTC')->addMinutes(15),
                 'jumlah_percobaan_gagal' => 0,
                 'dibuat_pada' => $waktuAktivitas,
+                'diperbarui_pada' => $waktuAktivitas,
             ]);
             DB::table('catatan_aktivitas_pengguna')->insert([
                 'nomor_pengguna_pelaku' => $request->user()->getKey(),

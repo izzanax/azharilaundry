@@ -438,14 +438,12 @@ final class AzharilaundrySchemaContract
              FROM INFORMATION_SCHEMA.COLUMNS
              WHERE TABLE_SCHEMA = ? AND (
                  (TABLE_NAME = ? AND COLUMN_NAME IN (?, ?)) OR
-                 (TABLE_NAME = ? AND COLUMN_NAME IN (?, ?)) OR
                  (TABLE_NAME = ? AND COLUMN_NAME IN (?, ?))
              )',
             [
                 $database,
                 'layanan', 'deskripsi_layanan', 'status_layanan_aktif',
                 'pembayaran', 'nomor_transaksi_pembayaran_efektif', 'status_catatan_pembayaran',
-                'riwayat_penugasan_transaksi', 'nomor_transaksi_penugasan_aktif', 'status_penugasan',
             ],
         );
         $columns = [];
@@ -469,14 +467,6 @@ final class AzharilaundrySchemaContract
             'sah',
             'nomor_urutan_transaksi',
             'pembayaran.nomor_transaksi_pembayaran_efektif',
-            $errors,
-        );
-        self::assertStoredGeneratedColumn(
-            $columns['riwayat_penugasan_transaksi.nomor_transaksi_penugasan_aktif'] ?? null,
-            'status_penugasan',
-            'aktif',
-            'nomor_urutan_transaksi',
-            'riwayat_penugasan_transaksi.nomor_transaksi_penugasan_aktif',
             $errors,
         );
     }
@@ -538,7 +528,7 @@ final class AzharilaundrySchemaContract
         sort($expected);
 
         if ($actual !== $expected) {
-            $errors[] = 'relasi foreign key atau aturan ON DELETE/ON UPDATE tidak sesuai; expected 33 RESTRICT/RESTRICT foreign keys';
+            $errors[] = 'relasi foreign key atau aturan ON DELETE/ON UPDATE tidak sesuai; expected 22 foreign-key constraints (23 column pairs), RESTRICT/RESTRICT';
         }
     }
 

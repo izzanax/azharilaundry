@@ -146,8 +146,8 @@ class OperasionalTransaksiTest extends TestCase
         $this->assertSame('sudah_diambil', $transaksi->fresh()->status_laundry);
         $this->assertNotNull($transaksi->fresh()->waktu_pengambilan);
         $this->assertSame(2, DB::table('riwayat_perubahan_status_laundry')->count());
-        $this->get(route('transaksi.index'))->assertOk()->assertSee('Status laundry berhasil diperbarui.')->assertDontSee($transaksi->kode_transaksi);
-        $this->get(route('transaksi.selesai', $transaksi))->assertForbidden();
+        $this->get(route('transaksi.index'))->assertOk()->assertSee('Status laundry berhasil diperbarui.')->assertSee($transaksi->kode_transaksi);
+        $this->get(route('transaksi.selesai', $transaksi))->assertOk();
     }
 
     public function test_tombol_aksi_biru_detail_kasir_memiliki_class_terarah_tanpa_mengubah_tombol_lain(): void
@@ -212,11 +212,10 @@ class OperasionalTransaksiTest extends TestCase
         $this->actingAs($kasir)->patch(route('transaksi.status', $transaksi), ['status_laundry' => 'sudah_diambil'])->assertSessionHasErrors('alasan_perubahan');
         $this->assertSame('diproses', $transaksi->fresh()->status_laundry);
         $this->patch(route('transaksi.status', $transaksi), ['status_laundry' => 'sudah_diambil', 'alasan_perubahan' => 'Permintaan operasional yang diverifikasi'])->assertSessionHas('status');
-        $this->patch(route('transaksi.status', $transaksi), ['status_laundry' => 'siap_diambil'])->assertSessionHasErrors('alasan_perubahan');
-        $this->patch(route('transaksi.status', $transaksi), ['status_laundry' => 'siap_diambil', 'alasan_perubahan' => 'Koreksi status setelah pemeriksaan'])->assertSessionHas('status');
-        $this->assertSame('Koreksi status setelah pemeriksaan', DB::table('riwayat_perubahan_status_laundry')->orderByDesc('nomor_riwayat_status_laundry')->value('alasan_perubahan'));
-        $this->patch(route('transaksi.status', $transaksi), ['status_laundry' => 'siap_diambil'])->assertSessionHasErrors('status_laundry');
-        $this->assertSame(2, DB::table('riwayat_perubahan_status_laundry')->count());
+        $this->patch(route('transaksi.status', $transaksi), ['status_laundry' => 'siap_diambil', 'alasan_perubahan' => 'Koreksi status setelah pemeriksaan'])->assertForbidden();
+        $this->assertSame('sudah_diambil', $transaksi->fresh()->status_laundry);
+        $this->patch(route('transaksi.status', $transaksi), ['status_laundry' => 'siap_diambil'])->assertForbidden();
+        $this->assertSame(1, DB::table('riwayat_perubahan_status_laundry')->count());
     }
 
     public function test_audit_status_gagal_membatalkan_perubahan_transaksi(): void

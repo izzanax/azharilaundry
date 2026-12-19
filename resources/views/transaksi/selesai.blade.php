@@ -9,8 +9,6 @@
     </div>
     <div class="detail-stack">
         @php($teleponDitampilkan = auth()->user()->peran_pengguna === \App\Models\Pengguna::PERAN_KASIR ? $transaksi->nomor_telepon_pelanggan_saat_transaksi : '••••••••')
-        @if(session('status'))<p role="status" class="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-emerald-900">{{ session('status') }}</p>@endif
-        @if($errors->any())<div role="alert" class="rounded-lg border border-red-300 bg-red-50 p-3 text-red-900"><p class="font-semibold">Periksa kembali perubahan.</p><ul class="mt-2 list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
         <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div><p class="text-sm font-medium uppercase tracking-wide text-slate-500">Detail transaksi</p><h1 class="mt-1 text-2xl font-semibold">{{ $transaksi->kode_transaksi }}</h1></div>

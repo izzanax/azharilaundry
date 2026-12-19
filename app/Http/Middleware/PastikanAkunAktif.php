@@ -23,6 +23,10 @@ class PastikanAkunAktif
             return redirect()->route('masuk');
         }
 
-        return $next($request);
+            $response = $next($request);
+            $response->headers->set('Cache-Control', 'no-store, private');
+            $response->headers->set('Pragma', 'no-cache');
+
+        return $response;
     }
 }

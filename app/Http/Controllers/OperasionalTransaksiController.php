@@ -28,7 +28,6 @@ class OperasionalTransaksiController extends Controller
             $q->where(function (Builder $query) use ($pengguna, $nomor): void {
                 $query->where(function (Builder $milik) use ($pengguna): void {
                     $milik->where('nomor_pengguna_pembuat', $pengguna->getKey())
-                        ->where('status_laundry', '!=', 'sudah_diambil');
                 })->orWhereIn('nomor_urutan_transaksi', DB::table('riwayat_penugasan_transaksi')
                     ->select('nomor_urutan_transaksi')
                     ->where('nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey())
@@ -78,7 +77,7 @@ class OperasionalTransaksiController extends Controller
         ]);
         $pengguna = $request->user();
         abort_unless($pengguna->peran_pengguna === Pengguna::PERAN_ADMIN || $this->kasirBerhak($transaksi, $pengguna), 403);
-
+        abort_if($pengguna->peran_pengguna === Pengguna::PERAN_KASIR && $transaksi->status_laundry === 'sudah_diambil', 403);
         DB::transaction(function () use ($transaksi, $pengguna, $data): void {
             $terkunci = Transaksi::query()->whereKey($transaksi->getKey())->lockForUpdate()->firstOrFail();
             $lama = $terkunci->status_laundry;
@@ -191,6 +190,7 @@ class OperasionalTransaksiController extends Controller
         $pengguna = $request->user();
         $admin = $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN;
         abort_unless($admin || ($pengguna->peran_pengguna === Pengguna::PERAN_KASIR && (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey()), 403);
+        abort_if(! $admin && $transaksi->status_laundry === 'sudah_diambil', 403);
         $data = $request->validate([
             'tanggal_estimasi_selesai' => ['required', 'date_format:Y-m-d'],
             'alasan_perubahan' => [$admin ? 'required' : 'nullable', 'string'],
@@ -245,9 +245,9 @@ class OperasionalTransaksiController extends Controller
             'riwayatPenugasan' => $riwayatPenugasan,
             'riwayatEstimasi' => $riwayatEstimasi,
             'namaPenggunaRiwayat' => Pengguna::query()->whereIn('nomor_pengguna', $nomorPengguna)->pluck('nama_lengkap', 'nomor_pengguna'),
-            'bolehUbahStatus' => $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN || $this->kasirBerhak($transaksi, $pengguna),
+            'bolehUbahStatus' => $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN || ($this->kasirBerhak($transaksi, $pengguna) && $transaksi->status_laundry !== 'sudah_diambil'),
             'bolehUbahEstimasi' => $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN
-                || ($pengguna->peran_pengguna === Pengguna::PERAN_KASIR && (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey() && $transaksi->estimasi_dikunci_pada === null),
+                ||  ($pengguna->peran_pengguna === Pengguna::PERAN_KASIR && (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey() && $transaksi->estimasi_dikunci_pada === null && $transaksi->status_laundry !== 'sudah_diambil'),
             'admin' => $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN,
         ]);
     }
@@ -259,7 +259,7 @@ class OperasionalTransaksiController extends Controller
 
             return;
         }
-        if (((int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey() && $transaksi->status_laundry !== 'sudah_diambil')
+        if (((int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey() 
             || $this->kasirDitugaskan($transaksi, $pengguna)) {
             return;
         }

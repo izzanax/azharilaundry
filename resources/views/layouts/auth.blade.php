@@ -30,6 +30,7 @@
         <section class="auth-panel">
             <div class="auth-card">
                 <div class="auth-brand-small"><span class="brand-symbol" aria-hidden="true">AZ</span><strong>Azharilaundry</strong></div>
+                @if(session('status'))<div class="alert alert-success" role="status"><span class="alert-mark" aria-hidden="true">✓</span><span>{{ session('status') }}</span></div>@endif
                 @yield('auth-content')
             </div>
         </section>

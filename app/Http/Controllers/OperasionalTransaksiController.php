@@ -27,7 +27,7 @@ class OperasionalTransaksiController extends Controller
             $nomor = $request->validate(['nomor_transaksi' => ['nullable', 'string', 'max:40']])['nomor_transaksi'] ?? null;
             $q->where(function (Builder $query) use ($pengguna, $nomor): void {
                 $query->where(function (Builder $milik) use ($pengguna): void {
-                    $milik->where('nomor_pengguna_pembuat', $pengguna->getKey())
+                    $milik->where('nomor_pengguna_pembuat', $pengguna->getKey());
                 })->orWhereIn('nomor_urutan_transaksi', DB::table('riwayat_penugasan_transaksi')
                     ->select('nomor_urutan_transaksi')
                     ->where('nomor_pengguna_kasir_yang_ditugaskan', $pengguna->getKey())
@@ -247,7 +247,7 @@ class OperasionalTransaksiController extends Controller
             'namaPenggunaRiwayat' => Pengguna::query()->whereIn('nomor_pengguna', $nomorPengguna)->pluck('nama_lengkap', 'nomor_pengguna'),
             'bolehUbahStatus' => $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN || ($this->kasirBerhak($transaksi, $pengguna) && $transaksi->status_laundry !== 'sudah_diambil'),
             'bolehUbahEstimasi' => $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN
-                ||  ($pengguna->peran_pengguna === Pengguna::PERAN_KASIR && (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey() && $transaksi->estimasi_dikunci_pada === null && $transaksi->status_laundry !== 'sudah_diambil'),
+                || ($pengguna->peran_pengguna === Pengguna::PERAN_KASIR && (int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey() && $transaksi->estimasi_dikunci_pada === null && $transaksi->status_laundry !== 'sudah_diambil'),
             'admin' => $pengguna->peran_pengguna === Pengguna::PERAN_ADMIN,
         ]);
     }
@@ -259,7 +259,7 @@ class OperasionalTransaksiController extends Controller
 
             return;
         }
-        if (((int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey() 
+        if (((int) $transaksi->nomor_pengguna_pembuat === (int) $pengguna->getKey())
             || $this->kasirDitugaskan($transaksi, $pengguna)) {
             return;
         }

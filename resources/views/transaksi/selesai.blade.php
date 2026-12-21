@@ -8,7 +8,7 @@
         <a class="button button-secondary" href="{{ route('transaksi.index') }}">Daftar transaksi</a>
     </div>
     <div class="detail-stack">
-        @php($teleponDitampilkan = auth()->user()->peran_pengguna === \App\Models\Pengguna::PERAN_KASIR ? $transaksi->nomor_telepon_pelanggan_saat_transaksi : '••••••••')
+        @php($teleponDitampilkan = in_array(auth()->user()->peran_pengguna, [\App\Models\Pengguna::PERAN_KASIR, \App\Models\Pengguna::PERAN_ADMIN, \App\Models\Pengguna::PERAN_OWNER], true) ? $transaksi->nomor_telepon_pelanggan_saat_transaksi : '••••••••')
         <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div><p class="text-sm font-medium uppercase tracking-wide text-slate-500">Detail transaksi</p><h1 class="mt-1 text-2xl font-semibold">{{ $transaksi->kode_transaksi }}</h1></div>
